@@ -24,6 +24,7 @@ export interface MultiProviderSettings {
   customOpenAIBaseUrl?: string; // Custom OpenAI compatible API base URL
   customModels?: { [providerId: string]: string }; // Custom model lists for each provider (comma-separated)
   graphTools?: boolean; // Let the model search and read the graph with tools
+  memory?: boolean; // Read Copilot/Memory into the prompt and let the model propose new facts
 }
 
 /** One tool call the assistant made while answering (shown as the agent trace). */

@@ -11,6 +11,7 @@ import { aiLogger } from "../utils/shared/debug";
 import { detectScriptLanguage } from "../utils/languageDetect";
 import { createGraphTools, getGraphToolsGuidance } from "./graphTools";
 import { createWriteTools, describeProposalOutcome, getWriteToolsGuidance } from "./writeTools";
+import { createMemoryTools, getMemoryGuidance } from "./memory";
 
 /**
  * Providers whose AI SDK integration supports tool calling reliably. Ollama uses
@@ -128,7 +129,9 @@ export class AIService {
         contextAnalysis,
         conversationHistory,
         userMessage
-      ) + (useGraphTools ? getGraphToolsGuidance() + getWriteToolsGuidance() : "");
+      ) +
+      (useGraphTools ? getGraphToolsGuidance() + getWriteToolsGuidance() : "") +
+      getMemoryGuidance(useGraphTools);
     const finalUserMessage = userMessage;
     const messagesWithHistory = this.buildMessagesWithHistory(
       systemMessage,
@@ -168,7 +171,9 @@ export class AIService {
       } else {
         yield* LLMUtil.generateStreamResponse(config, messagesWithHistory, {
           signal,
-          tools: useGraphTools ? { ...createGraphTools(), ...createWriteTools() } : undefined,
+          tools: useGraphTools
+            ? { ...createGraphTools(), ...createWriteTools(), ...createMemoryTools() }
+            : undefined,
         });
       }
     } catch (error: any) {

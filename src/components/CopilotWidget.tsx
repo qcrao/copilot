@@ -18,6 +18,8 @@ import { multiProviderSettings } from "../settings";
 import { AI_PROVIDERS, AgentStep, WriteProposal, inferProviderFromModel } from "../types";
 import { applyProposal, undoProposal } from "../services/writeTools";
 import { COPILOT_RUN_EVENT, takePendingCopilotRun } from "../services/blockActions";
+import { Skill, buildSkillRequest } from "../services/skills";
+import { openPage } from "../services/copilotPages";
 import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
@@ -1889,6 +1891,23 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     }
   };
 
+  // Skills: the page outline becomes the request, with {page}/{today} filled in
+  const handleRunSkill = (skill: Pick<Skill, "title" | "name">, extra?: string) => {
+    const context = mentionedPageContext || pageContextRef.current;
+    const request = buildSkillRequest(
+      skill,
+      { pageTitle: context?.currentPage?.title, selection: context?.selectedText },
+      extra
+    );
+    if (!request) {
+      void openPage(skill.title); // Empty skill: take the user to the page to write it
+      return;
+    }
+    setShowSetup(false);
+    setShowTemplates(false);
+    handleSendMessage(request.prompt, undefined, { display: request.display });
+  };
+
   const handleDateSelect = (date: string, notes: string) => {
     // Cache the notes for this date
     setDateNotesCache((prev) => ({
@@ -2501,8 +2520,9 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                     onSkip={() => setShowSetup(false)}
                   />
                 ) : (
-                  <PromptTemplatesGrid 
-                    onPromptSelect={handlePromptSelect} 
+                  <PromptTemplatesGrid
+                    onPromptSelect={handlePromptSelect}
+                    onRunSkill={handleRunSkill}
                     onTemplateSettingsChanged={() => setTemplateSettingsVersion(prev => prev + 1)}
                   />
                 )}
@@ -2539,6 +2559,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             onModelChange={handleModelChange}
             onDateSelect={handleDateSelect}
             onTemplateSelect={handleTemplateSelect}
+            onRunSkill={handleRunSkill}
             isLoading={state.isLoading} // Pass loading state for send button
             onCancel={handleCancelRequest} // Pass cancel handler
             context={mentionedPageContext || pageContext}

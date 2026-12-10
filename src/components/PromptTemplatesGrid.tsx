@@ -8,15 +8,19 @@ import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { multiProviderSettings } from "../settings";
 import { TemplateSettingsService } from "../services/templateSettingsService";
 import { UserTemplateService } from "../services/userTemplateService";
+import { Skill } from "../services/skills";
+import { SkillsSection } from "./SkillsSection";
 
 interface PromptTemplatesGridProps {
   onPromptSelect: (prompt: string) => void;
   onTemplateSettingsChanged?: () => void;
+  onRunSkill?: (skill: Skill) => void;
 }
 
 export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
   onPromptSelect,
   onTemplateSettingsChanged,
+  onRunSkill,
 }) => {
 
   const [isManagementOpen, setIsManagementOpen] = useState(false);
@@ -180,6 +184,8 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
           title="Manage Templates"
         />
       </div>
+
+      {onRunSkill && <SkillsSection onRunSkill={onRunSkill} />}
 
       {/* Show message if no templates are visible */}
       {Object.keys(visibleGroupedTemplates).length === 0 && !dismissedEmptyMessage && (

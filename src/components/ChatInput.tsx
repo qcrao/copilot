@@ -31,6 +31,9 @@ import { ModelSelector } from "./ModelSelector";
 import { ContextPreview } from "./ContextPreview";
 import { PageContext } from "../types";
 import { UI_CONSTANTS } from "../utils/shared/constants";
+import { SKILL_PREFIX, listSkills } from "../services/skills";
+
+const SKILL_ID_PREFIX = "skill:";
 
 interface ChatInputProps {
   placeholder?: string;
@@ -41,6 +44,8 @@ interface ChatInputProps {
   onChange?: (value: string) => void;
   onDateSelect?: (date: string, notes: string) => void;
   onTemplateSelect?: (templateId: string, prompt: string) => void;
+  /** Run a skill picked from the / menu; extra is any text typed before the slash. */
+  onRunSkill?: (skill: { title: string; name: string }, extra?: string) => void;
   isLoading?: boolean;
   onCancel?: () => void;
   context?: PageContext | null;
@@ -71,6 +76,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   onChange,
   onDateSelect,
   onTemplateSelect,
+  onRunSkill,
   isLoading = false,
   onCancel,
   context,
@@ -253,6 +259,17 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
     if (commandMatch) {
       const beforeCommand = text.slice(0, commandMatch.index).trim();
+
+      if (template.id.startsWith(SKILL_ID_PREFIX)) {
+        const title = template.id.slice(SKILL_ID_PREFIX.length);
+        editor.commands.clearContent();
+        onChange?.("");
+        closePromptMenu();
+        onRunSkill?.({ title, name: title.slice(SKILL_PREFIX.length) }, beforeCommand);
+        setEditorContentVersion((prev) => prev + 1);
+        return;
+      }
+
       let processedPrompt = template.prompt;
 
       // Replace date placeholders
@@ -767,9 +784,23 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   };
 
   const filterPrompts = (filter: string) => {
-    if (!filter) return allTemplates;
+    // Skills are pages the user edits, so read them fresh each time
+    const skills: PromptTemplate[] = onRunSkill
+      ? listSkills().map((skill) => ({
+          id: `${SKILL_ID_PREFIX}${skill.title}`,
+          title: skill.name,
+          description: skill.description || "Your skill",
+          prompt: "",
+          category: "skill",
+          icon: "lightning",
+          color: "#D9822B",
+          requiresContext: false,
+        }))
+      : [];
+    const pool = [...skills, ...allTemplates];
+    if (!filter) return pool;
 
-    return allTemplates.filter(
+    return pool.filter(
       (template) =>
         template.title.toLowerCase().includes(filter.toLowerCase()) ||
         template.description.toLowerCase().includes(filter.toLowerCase()) ||

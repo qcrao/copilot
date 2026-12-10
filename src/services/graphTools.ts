@@ -58,7 +58,11 @@ function pull(selector: any[], eid: any): PullEntity | null {
 export function isCopilotStoragePage(title: unknown): boolean {
   return (
     typeof title === "string" &&
-    (title === "Roam Copilot Conversations" || title.startsWith("Roam Copilot Data/"))
+    (title === "Roam Copilot Conversations" ||
+      title.startsWith("Roam Copilot Data/") ||
+      // Skills and memory: read through their own paths, not as notes
+      title === "Copilot/Memory" ||
+      title.startsWith("Copilot/Skills/"))
   );
 }
 

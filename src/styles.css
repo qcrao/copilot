@@ -3238,6 +3238,80 @@ details[style*="thinking"][open] {
   }
 }
 
+/* Skills and memory above the prompt templates */
+.rr-copilot-skills {
+  margin-bottom: 32px;
+}
+
+.rr-copilot-skills-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.rr-copilot-skills-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rc-text, #393a3d);
+}
+
+.rr-copilot-skills-new,
+.rr-copilot-memory-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--rc-text-muted, #5c7080);
+  cursor: pointer;
+}
+
+.rr-copilot-skills-new:hover,
+.rr-copilot-memory-link:not(:disabled):hover {
+  background: var(--rc-bg-subtle, #f3f4f6);
+  color: var(--rc-text, #393a3d);
+}
+
+.rr-copilot-memory-link {
+  margin-top: 4px;
+  padding-left: 0;
+}
+
+.rr-copilot-memory-link:disabled {
+  cursor: default;
+}
+
+.rr-copilot-skills-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.rr-copilot-skills-empty {
+  margin: 0 0 8px;
+  padding: 12px;
+  border: 1px dashed var(--rc-border, #d1d5db);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rc-text-muted, #5c7080);
+}
+
+.rr-copilot-skills-empty code {
+  font-size: 11px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--rc-bg-muted, #eef0f2);
+  color: inherit;
+}
+
 /* ---------------------------------------------------------------------------
    Dark theme. Colours above read var(--rc-*, light value); the variables are
    only defined here, so light mode keeps its exact original colours. The body

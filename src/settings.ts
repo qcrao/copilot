@@ -25,6 +25,7 @@ export let multiProviderSettings: MultiProviderSettings = {
   customOpenAIBaseUrl: "https://api.openai.com/v1",
   customModels: {},
   graphTools: true,
+  memory: true,
 };
 
 /** Window event fired when keys or the current model change outside the selector. */
@@ -99,11 +100,13 @@ export function loadInitialSettings(extensionAPI: any) {
   const savedTemperature = parseFloat(get("copilot-temperature"));
 
   // Default on. Store it so Roam's settings switch, which reads the stored value, shows it as on.
-  if (get("copilot-graph-tools") === undefined || get("copilot-graph-tools") === null) {
-    try {
-      extensionAPI.settings.set("copilot-graph-tools", true);
-    } catch {
-      // Settings unavailable; the in-memory default still applies.
+  for (const key of ["copilot-graph-tools", "copilot-memory"]) {
+    if (get(key) === undefined || get(key) === null) {
+      try {
+        extensionAPI.settings.set(key, true);
+      } catch {
+        // Settings unavailable; the in-memory default still applies.
+      }
     }
   }
 
@@ -126,6 +129,7 @@ export function loadInitialSettings(extensionAPI: any) {
     ),
     customModels,
     graphTools: get("copilot-graph-tools") !== false,
+    memory: get("copilot-memory") !== false,
   };
 }
 
@@ -517,6 +521,21 @@ export function initPanelConfig(extensionAPI: any) {
             const enabled = !!evt?.target?.checked;
             multiProviderSettings.graphTools = enabled;
             extensionAPI.settings.set("copilot-graph-tools", enabled);
+          },
+        },
+      },
+      {
+        id: "copilot-memory",
+        name: "Memory",
+        description:
+          "Copilot reads the page [[Copilot/Memory]] to remember your preferences and projects, and can suggest new facts to save there (only when you click Apply). Edit or delete facts on that page.",
+        action: {
+          type: "switch",
+          value: multiProviderSettings.memory !== false,
+          onChange: (evt: any) => {
+            const enabled = !!evt?.target?.checked;
+            multiProviderSettings.memory = enabled;
+            extensionAPI.settings.set("copilot-memory", enabled);
           },
         },
       },

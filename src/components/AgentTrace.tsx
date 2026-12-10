@@ -84,6 +84,8 @@ function describe(step: AgentStep): React.ReactNode {
         </>
       );
     }
+    case "propose_memory":
+      return <span className="rr-copilot-trace-verb">Suggested something to remember</span>;
     case "propose_update_block":
       return <span className="rr-copilot-trace-verb">Drafted an edit to a block</span>;
     default:
