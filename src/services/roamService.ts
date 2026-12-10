@@ -1,4 +1,5 @@
 // src/services/roamService.ts
+import { roamPull } from "../utils/roamPull";
 import {
   RoamBlock,
   RoamPage,
@@ -2127,7 +2128,7 @@ export class RoamService {
    */
   private static async getBlockWithChildren(blockUid: string, depth: number = 2): Promise<RoamBlock | null> {
     try {
-      const pull = window.roamAlphaAPI?.pull;
+      const pull = typeof window.roamAlphaAPI?.pull === "function" ? roamPull : undefined;
       if (typeof pull !== "function") {
         debugRoamWarn("Roam pull API unavailable for block children fetch");
         return null;

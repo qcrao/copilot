@@ -1,5 +1,5 @@
 // src/services/aiService.ts
-import { ChatMessage } from "../types";
+import { AgentStep, ChatMessage } from "../types";
 import { multiProviderSettings } from "../settings";
 import { LLMUtil } from "../utils/llmUtil";
 import {
@@ -9,6 +9,13 @@ import {
 } from "../utils/tokenLimits";
 import { aiLogger } from "../utils/shared/debug";
 import { detectScriptLanguage } from "../utils/languageDetect";
+import { createGraphTools, getGraphToolsGuidance } from "./graphTools";
+
+/**
+ * Providers whose AI SDK integration supports tool calling reliably. Ollama uses
+ * its native endpoint without tools; Groq and custom endpoints vary by model.
+ */
+const TOOL_CAPABLE_PROVIDERS = new Set(["openai", "anthropic", "gemini", "deepseek", "xai"]);
 
 // Default universal assistant prompt (not shown in template panel)
 const UNIVERSAL_ASSISTANT_PROMPT = `You are an intelligent note assistant designed to help with various knowledge work tasks. Your role is to provide helpful, contextual assistance based on the user's notes and current needs.
@@ -74,6 +81,7 @@ export class AIService {
     isComplete: boolean;
     usage?: any;
     error?: string;
+    step?: AgentStep;
   }> {
     const model = multiProviderSettings.currentModel;
     if (!model) {
@@ -103,14 +111,18 @@ export class AIService {
       multiProviderSettings.maxTokens
     );
 
+    const useGraphTools =
+      multiProviderSettings.graphTools !== false && TOOL_CAPABLE_PROVIDERS.has(providerId);
+
     const contextAnalysis = this.analyzeContext(context);
-    const systemMessage = this.getSystemMessage(
-      context,
-      customPrompt,
-      contextAnalysis,
-      conversationHistory,
-      userMessage
-    );
+    const systemMessage =
+      this.getSystemMessage(
+        context,
+        customPrompt,
+        contextAnalysis,
+        conversationHistory,
+        userMessage
+      ) + (useGraphTools ? getGraphToolsGuidance() : "");
     const finalUserMessage = userMessage;
     const messagesWithHistory = this.buildMessagesWithHistory(
       systemMessage,
@@ -148,7 +160,10 @@ export class AIService {
       if (providerInfo.provider.id === "ollama") {
         yield* LLMUtil.handleOllamaStreamRequest(config, messagesWithHistory, signal);
       } else {
-        yield* LLMUtil.generateStreamResponse(config, messagesWithHistory, signal);
+        yield* LLMUtil.generateStreamResponse(config, messagesWithHistory, {
+          signal,
+          tools: useGraphTools ? createGraphTools() : undefined,
+        });
       }
     } catch (error: any) {
       console.error("❌ AI Service streaming error:", {
@@ -226,7 +241,7 @@ export class AIService {
     // Add a consistent citation policy so the assistant includes Roam block UIDs in replies
     const citationPolicy = `\n\n**CITATION POLICY (IMPORTANT):**\n` +
       `- When you use or paraphrase specific content from the context, include its Roam block reference in the exact format ((UID)).\n` +
-      `- Use only UIDs that appear in the provided context or the user's message. Never invent UIDs.\n` +
+      `- Use only UIDs that appear in the provided context, the user's message, or tool results. Never invent UIDs.\n` +
       `- For ideas synthesized from multiple blocks, you may append multiple references, e.g. ((uid1)) ((uid2)).\n` +
       `- If no specific source block applies, omit block citations rather than guessing.\n`;
 

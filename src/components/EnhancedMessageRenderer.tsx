@@ -1,7 +1,9 @@
 // src/components/EnhancedMessageRenderer.tsx
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { roamPull } from "../utils/roamPull";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkCjkFriendly from 'remark-cjk-friendly';
 import rehypeHighlight from 'rehype-highlight';
 import { Popover, Position } from '@blueprintjs/core';
 
@@ -30,6 +32,50 @@ interface EnhancedMessageRendererProps {
   content: string;
   isUser?: boolean;
   isStreaming?: boolean;
+}
+
+interface BlockLocation {
+  page?: string;
+  parent?: string;
+}
+
+const blockLocationCache = new Map<string, BlockLocation>();
+
+/** Page title and direct parent text of a block, for the citation card breadcrumb. */
+function getBlockLocation(uid: string): BlockLocation {
+  const cached = blockLocationCache.get(uid);
+  if (cached) return cached;
+  const location: BlockLocation = {};
+  try {
+    {
+      const entity = roamPull(
+        [{ ':block/page': [':node/title'] }, { ':block/_children': [':block/string', ':node/title'] }],
+        [':block/uid', uid]
+      );
+      location.page = entity?.[':block/page']?.[':node/title'];
+      const parent = Array.isArray(entity?.[':block/_children'])
+        ? entity[':block/_children'][0]
+        : entity?.[':block/_children'];
+      const parentText = parent?.[':block/string'];
+      if (parentText && !parent?.[':node/title']) {
+        location.parent = parentText.length > 40 ? `${parentText.slice(0, 39)}…` : parentText;
+      }
+      blockLocationCache.set(uid, location);
+    }
+  } catch (error) {
+    console.warn('Could not resolve block location:', error);
+  }
+  return location;
+}
+
+function openBlockInSidebar(uid: string) {
+  try {
+    (window as any).roamAlphaAPI?.ui?.rightSidebar?.addWindow({
+      window: { type: 'block', 'block-uid': uid },
+    });
+  } catch (error) {
+    console.warn('Could not open block in sidebar:', error);
+  }
 }
 
 // Component for rendering roam block references with content
@@ -234,6 +280,12 @@ const BlockReference: React.FC<{
     e.stopPropagation();
     if (!isValidBlock || isLoading) return;
 
+    // Shift-click opens the block in the right sidebar, like Roam
+    if (e.shiftKey) {
+      openBlockInSidebar(uid);
+      return;
+    }
+
     const roamAPI = typeof window !== 'undefined' ? (window as any).roamAlphaAPI : null;
 
     const tryUrlNavigation = (): boolean => {
@@ -329,17 +381,31 @@ const BlockReference: React.FC<{
       );
     }
 
+    const location = getBlockLocation(uid);
     return (
-      <div style={{
-        padding: '8px 12px',
-        maxWidth: '300px',
-        fontSize: '13px',
-        lineHeight: '1.4',
-        color: '#24292f',
-        wordBreak: 'break-word',
-        whiteSpace: 'pre-wrap'
-      }}>
-        {blockContent.length > 200 ? blockContent.substring(0, 200) + '...' : blockContent}
+      <div className="rr-copilot-cite-card">
+        {location.page && (
+          <div className="rr-copilot-cite-crumb">
+            <span className="rr-copilot-cite-page">{location.page}</span>
+            {location.parent && <> › {location.parent}</>}
+          </div>
+        )}
+        <div className="rr-copilot-cite-text">
+          {blockContent.length > 280 ? blockContent.substring(0, 280) + '…' : blockContent}
+        </div>
+        <div className="rr-copilot-cite-actions">
+          <button type="button" onClick={handleClick}>Open block</button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openBlockInSidebar(uid);
+            }}
+          >
+            Open in sidebar
+          </button>
+        </div>
       </div>
     );
   };
@@ -350,10 +416,11 @@ const BlockReference: React.FC<{
       position={Position.TOP}
       interactionKind="hover"
       minimal
-      hoverOpenDelay={300}
-      hoverCloseDelay={100}
+      hoverOpenDelay={250}
+      hoverCloseDelay={200}
     >
       <span
+        title={isValidBlock ? 'Click to open, Shift-click to open in sidebar' : undefined}
         style={{
           color: isValidBlock ? '#215db0' : '#6b7280',
           cursor: isValidBlock ? 'pointer' : 'default',
@@ -688,7 +755,9 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             debugMode: false,
             isStreaming
           }],
-          remarkGfm
+          remarkGfm,
+          // Let **bold** work next to CJK punctuation, e.g. 进入**“暂停”**状态
+          remarkCjkFriendly
         ]}
         rehypePlugins={[
           [rehypeHighlight, { detect: true, subset: false }]

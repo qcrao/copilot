@@ -2616,3 +2616,387 @@ details[style*="thinking"][open] {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Agent trace: graph lookups drawn as a Roam-style outline
+   --------------------------------------------------------------------------- */
+.rr-copilot-trace {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rr-copilot-trace-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #67707a;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rr-copilot-trace-head:hover {
+  color: #24292f;
+}
+
+.rr-copilot-trace-head:focus-visible,
+.rr-copilot-trace-page:focus-visible {
+  outline: 2px solid #106ba3;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.rr-copilot-trace-chev {
+  display: inline-block;
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.rr-copilot-trace-chev.is-open {
+  transform: none;
+}
+
+.rr-copilot-trace-steps {
+  list-style: none;
+  margin: 4px 0 0 5px;
+  padding: 0 0 0 13px;
+  border-left: 1px solid #d3d8de;
+}
+
+/* Roam styles list items globally; pin size and spacing so steps stay compact. */
+.rr-copilot-trace .rr-copilot-trace-steps .rr-copilot-trace-step {
+  position: relative;
+  margin: 0;
+  padding: 2px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #24292f;
+}
+
+.rr-copilot-trace .rr-copilot-trace-step * {
+  font-size: inherit;
+}
+
+.rr-copilot-trace-step::before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a939c;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.rr-copilot-trace-step.is-running::before {
+  background: #106ba3;
+  animation: rr-copilot-trace-pulse 1.1s ease-in-out infinite;
+}
+
+.rr-copilot-trace-step.is-error::before,
+.rr-copilot-trace-step.is-stopped::before {
+  background: #fff;
+  border: 1.5px solid #a7afb7;
+  box-sizing: border-box;
+}
+
+.rr-copilot-trace-verb,
+.rr-copilot-trace-result {
+  color: #67707a;
+}
+
+.rr-copilot-trace-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #106ba3;
+  cursor: pointer;
+}
+
+.rr-copilot-trace-page:hover {
+  text-decoration: underline;
+}
+
+@keyframes rr-copilot-trace-pulse {
+  50% {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(16, 107, 163, 0.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-copilot-trace-step.is-running::before {
+    animation: none;
+  }
+  .rr-copilot-trace-chev {
+    transition: none;
+  }
+}
+
+/* Citation hover card */
+.rr-copilot-cite-card {
+  width: 260px;
+  max-width: 80vw;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #24292f;
+  word-break: break-word;
+}
+
+.rr-copilot-cite-crumb {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: #67707a;
+}
+
+.rr-copilot-cite-page {
+  color: #106ba3;
+}
+
+.rr-copilot-cite-text {
+  position: relative;
+  padding-left: 13px;
+  white-space: pre-wrap;
+}
+
+.rr-copilot-cite-text::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #5c6670;
+}
+
+.rr-copilot-cite-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #eef0f2;
+}
+
+.rr-copilot-cite-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #106ba3;
+  cursor: pointer;
+}
+
+.rr-copilot-cite-actions button:hover {
+  text-decoration: underline;
+}
+
+.rr-copilot-cite-actions button:focus-visible {
+  outline: 2px solid #106ba3;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------------------
+   First-run setup
+   --------------------------------------------------------------------------- */
+.rr-copilot-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 420px;
+  padding: 22px 16px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #24292f;
+}
+
+.rr-copilot-setup-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rr-copilot-setup-lede {
+  margin: 4px 0 0;
+  color: #67707a;
+}
+
+.rr-copilot-setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rr-setup;
+}
+
+.rr-copilot-setup-steps > li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 0 8px;
+  counter-increment: rr-setup;
+}
+
+.rr-copilot-setup-steps > li::before {
+  content: counter(rr-setup);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #24292f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rr-copilot-setup-steps > li.is-done::before {
+  content: "✓";
+}
+
+.rr-copilot-setup-steps > li.is-pending::before {
+  box-sizing: border-box;
+  border: 1px solid #c9ced4;
+  background: none;
+  color: #67707a;
+}
+
+.rr-copilot-setup-label {
+  margin-bottom: 7px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.rr-copilot-setup-body {
+  grid-column: 2;
+}
+
+.rr-copilot-setup-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rr-copilot-setup-provider {
+  padding: 4px 9px;
+  border: 1px solid #dfe3e7;
+  border-radius: 6px;
+  background: #fff;
+  color: #24292f;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rr-copilot-setup-provider[aria-pressed="true"] {
+  border-color: #24292f;
+  box-shadow: inset 0 0 0 1px #24292f;
+}
+
+.rr-copilot-setup-provider:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.rr-copilot-setup-key {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid #dfe3e7;
+  border-radius: 6px;
+  background: #fff;
+  color: #24292f;
+  font: inherit;
+  font-size: 12px;
+}
+
+.rr-copilot-setup-hint-text {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: #67707a;
+}
+
+.rr-copilot-setup-hint-text a {
+  color: #106ba3;
+}
+
+.rr-copilot-setup-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b42318;
+}
+
+.rr-copilot-setup-saved {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #2e7d4f;
+}
+
+.rr-copilot-setup-save {
+  margin-top: 8px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: #24292f;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rr-copilot-setup-save:hover {
+  background: #3a414a;
+}
+
+.rr-copilot-setup-save:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rr-copilot-setup-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rr-copilot-setup-suggestions button {
+  padding: 6px 9px;
+  border: 1px dashed #c9ced4;
+  border-radius: 6px;
+  background: none;
+  color: #24292f;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rr-copilot-setup-suggestions button:disabled {
+  color: #9aa1a9;
+  cursor: default;
+}
+
+.rr-copilot-setup-suggestions button:not(:disabled):hover {
+  border-style: solid;
+}
+
+.rr-copilot-setup-suggestions .rr-copilot-setup-skip {
+  border: 0;
+  padding: 2px 0;
+  color: #67707a;
+}
+
+.rr-copilot-setup button:focus-visible,
+.rr-copilot-setup input:focus-visible {
+  outline: 2px solid #106ba3;
+  outline-offset: 2px;
+}

@@ -3,7 +3,7 @@
 declare global {
   interface Window {
     roamAlphaAPI: {
-      q: (query: string) => any[];
+      q: (query: string, ...inputs: any[]) => any[];
       pull?: (selector: any, eid: any) => any;
       ui: {
         mainWindow: {
@@ -32,7 +32,10 @@ declare global {
         };
       };
       data: {
-        q: (query: string) => any[];
+        q: (query: string, ...inputs: any[]) => any[];
+        async?: {
+          q?: (query: string, ...inputs: any[]) => Promise<any[]>;
+        };
       };
       util: {
         generateUID: () => string;

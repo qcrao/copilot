@@ -1,5 +1,6 @@
 // src/utils/roamQuery.ts
 import { RoamBlock, RoamPage } from "../types";
+import { roamPull } from "./roamPull";
 import { CONTENT_LIMITS } from "./shared/constants";
 import { roamLogger } from "./shared/debug";
 
@@ -109,7 +110,7 @@ export class RoamQuery {
         roamLogger.log("Getting block via pull:", uid);
       }
 
-      const pull = window.roamAlphaAPI?.pull;
+      const pull = typeof window.roamAlphaAPI?.pull === "function" ? roamPull : undefined;
       if (typeof pull !== "function") {
         roamLogger.error("Roam pull API unavailable");
         return null;
@@ -248,7 +249,7 @@ export class RoamQuery {
    */
   static async getPageBlocksWithHierarchy(pageUid: string): Promise<RoamBlock[]> {
     try {
-      const pull = window.roamAlphaAPI?.pull;
+      const pull = typeof window.roamAlphaAPI?.pull === "function" ? roamPull : undefined;
       if (typeof pull !== "function") {
         roamLogger.error("Roam pull API unavailable");
         return [];

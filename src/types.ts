@@ -23,6 +23,16 @@ export interface MultiProviderSettings {
   ollamaBaseUrl?: string; // Ollama local service address
   customOpenAIBaseUrl?: string; // Custom OpenAI compatible API base URL
   customModels?: { [providerId: string]: string }; // Custom model lists for each provider (comma-separated)
+  graphTools?: boolean; // Let the model search and read the graph with tools
+}
+
+/** One tool call the assistant made while answering (shown as the agent trace). */
+export interface AgentStep {
+  id: string;
+  tool: string;
+  input?: Record<string, unknown>;
+  status: "running" | "done" | "error";
+  summary?: string;
 }
 
 export interface ChatMessage {
@@ -33,6 +43,7 @@ export interface ChatMessage {
   model?: string; // AI model used for this message
   modelProvider?: string; // Provider of the model (openai, anthropic, etc.)
   isStreaming?: boolean; // Whether this message is currently being streamed
+  steps?: AgentStep[]; // Graph lookups made while generating this answer
   usage?: {
     promptTokens: number;
     completionTokens: number;

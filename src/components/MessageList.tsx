@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Icon } from "@blueprintjs/core";
 import { ChatMessage } from '../types';
 import { CollapsibleMessage } from './CollapsibleMessage';
+import { AgentTrace } from "./AgentTrace";
 import { UserService } from '../services/userService';
 import { getModelDisplayInfo, getProviderDisplayName } from '../utils/iconUtils';
 import { useSimpleScroll } from '../hooks/useSimpleScroll';
@@ -334,6 +335,9 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           color: isUser ? '#374151' : '#374151',
           paddingRight: '32px' // Make room for copy button
         }}>
+          {!isUser && message.steps && message.steps.length > 0 && (
+            <AgentTrace steps={message.steps} isStreaming={isStreaming} />
+          )}
           <CollapsibleMessage 
             content={message.content} 
             isUser={isUser}
@@ -387,6 +391,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
   return (
     prevProps.message.content === nextProps.message.content &&
     prevProps.message.isStreaming === nextProps.message.isStreaming &&
+    prevProps.message.steps === nextProps.message.steps &&
     prevProps.copiedMessageIndex === nextProps.copiedMessageIndex &&
     prevProps.message.id === nextProps.message.id
   );
@@ -411,6 +416,8 @@ export const MessageList: React.FC<MessageListProps> = ({
     isLoading, // Loading state changes  
     messages.filter(msg => msg.isStreaming).map(msg => msg.content.length).join(','), // Streaming content
     messages.map(msg => msg.content.length).join(','), // All content changes (for show more/less)
+    // Graph lookups grow the trace before any answer text arrives
+    messages.filter(msg => msg.isStreaming).map(msg => (msg.steps || []).map(s => s.status).join('')).join(','),
   ];
   
   // Use simplified scroll hook

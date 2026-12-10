@@ -3,9 +3,9 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import { createDeepSeek } from "@ai-sdk/deepseek";
-import { ModelMessage, streamText, LanguageModel } from "ai";
+import { ModelMessage, streamText, LanguageModel, ToolSet, isStepCount } from "ai";
 import { multiProviderSettings, normalizeLocalHttpBaseUrl } from "../settings";
-import { AI_PROVIDERS, AIProvider, inferProviderFromModel } from "../types";
+import { AI_PROVIDERS, AIProvider, AgentStep, inferProviderFromModel } from "../types";
 
 interface LLMConfig {
   provider: string;
@@ -30,6 +30,17 @@ export interface LLMStreamChunk {
     totalTokens?: number;
   };
   error?: string;
+  /** Present when a tool call starts or finishes. */
+  step?: AgentStep;
+}
+
+export interface StreamOptions {
+  signal?: AbortSignal;
+  tools?: ToolSet;
+  /** Maximum model calls in one answer, including the final text step. */
+  maxSteps?: number;
+  /** Use this model instead of building one from the config (offline tests). */
+  model?: LanguageModel;
 }
 
 interface ResolvedProvider {
@@ -174,10 +185,13 @@ export class LLMUtil {
   static async *generateStreamResponse(
     config: LLMConfig,
     messages: LLMMessage[],
-    signal?: AbortSignal
+    options: StreamOptions = {}
   ): AsyncGenerator<LLMStreamChunk> {
+    const { signal, tools } = options;
+    const hasTools = !!tools && Object.keys(tools).length > 0;
+    const maxSteps = Math.max(2, options.maxSteps ?? 6);
     try {
-      const model = this.getProviderClient(config);
+      const model = options.model ?? this.getProviderClient(config);
       const instructions = messages
         .filter((m) => m.role === "system")
         .map((m) => m.content)
@@ -198,28 +212,106 @@ export class LLMUtil {
         temperature: config.temperature,
         maxOutputTokens: config.maxTokens,
         abortSignal: signal,
+        ...(hasTools
+          ? {
+              tools,
+              stopWhen: isStepCount(maxSteps),
+              // Force a text answer on the last allowed step so the reply never ends on a tool call.
+              prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+                stepNumber >= maxSteps - 1 ? { toolChoice: "none" as const } : undefined,
+            }
+          : {}),
         onError({ error }) {
           console.error("AI SDK stream error:", error);
           streamError = getReadableNetworkError(config, error);
         },
       });
 
+      // Input tokens of the last model call: what the context actually held.
+      // totalUsage sums input across steps and would overstate it.
+      let lastStepInputTokens: number | undefined;
+      // Separate text written in different steps (e.g. a sentence before a tool call
+      // and the answer after it) so they don't run together.
+      let hasText = false;
+      let toolSinceText = false;
+
       for await (const part of result.stream) {
         switch (part.type) {
           case "text-delta":
+            if (!part.text) break;
+            if (hasText && toolSinceText) {
+              yield { text: "\n\n", isComplete: false };
+            }
+            hasText = true;
+            toolSinceText = false;
             yield { text: part.text, isComplete: false };
             break;
-          case "finish":
+          case "tool-call": {
+            toolSinceText = true;
+            const call = part as any;
+            yield {
+              text: "",
+              isComplete: false,
+              step: {
+                id: call.toolCallId,
+                tool: call.toolName,
+                input: typeof call.input === "object" && call.input ? call.input : undefined,
+                status: call.invalid ? "error" : "running",
+                summary: call.invalid ? "invalid input" : undefined,
+              },
+            };
+            break;
+          }
+          case "tool-result": {
+            const res = part as any;
+            yield {
+              text: "",
+              isComplete: false,
+              step: {
+                id: res.toolCallId,
+                tool: res.toolName,
+                input: typeof res.input === "object" && res.input ? res.input : undefined,
+                status: "done",
+                summary: typeof res.output?.summary === "string" ? res.output.summary : undefined,
+              },
+            };
+            break;
+          }
+          case "tool-error": {
+            const err = part as any;
+            yield {
+              text: "",
+              isComplete: false,
+              step: {
+                id: err.toolCallId,
+                tool: err.toolName,
+                input: typeof err.input === "object" && err.input ? err.input : undefined,
+                status: "error",
+                summary: "failed",
+              },
+            };
+            break;
+          }
+          case "finish-step":
+            lastStepInputTokens = part.usage?.inputTokens ?? lastStepInputTokens;
+            break;
+          case "finish": {
+            const promptTokens = lastStepInputTokens ?? part.totalUsage?.inputTokens;
+            const completionTokens = part.totalUsage?.outputTokens;
             yield {
               text: "",
               isComplete: true,
               usage: part.totalUsage && {
-                promptTokens: part.totalUsage.inputTokens,
-                completionTokens: part.totalUsage.outputTokens,
-                totalTokens: part.totalUsage.totalTokens,
+                promptTokens,
+                completionTokens,
+                totalTokens:
+                  promptTokens !== undefined && completionTokens !== undefined
+                    ? promptTokens + completionTokens
+                    : part.totalUsage.totalTokens,
               },
             };
             break;
+          }
           case "error":
             console.error("Stream error part:", part.error);
             yield {

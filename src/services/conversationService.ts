@@ -306,7 +306,8 @@ export class ConversationService {
               content: messageData.content,
               timestamp: new Date(messageData.timestamp),
               model: messageData.model,           // Include model information
-              modelProvider: messageData.modelProvider  // Include model provider information
+              modelProvider: messageData.modelProvider,  // Include model provider information
+              steps: Array.isArray(messageData.steps) ? messageData.steps : undefined,
             });
           }
         } catch (error) {

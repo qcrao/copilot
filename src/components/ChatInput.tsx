@@ -25,7 +25,7 @@ import { UserTemplateService } from "../services/userTemplateService";
 import { UniversalSearchDropdown } from "./UniversalSearchDropdown";
 import { RoamService } from "../services/roamService";
 import { UniversalSearchResult } from "../types";
-import { multiProviderSettings, getAvailableModels, saveCurrentModel } from "../settings";
+import { multiProviderSettings, getAvailableModels, saveCurrentModel, MODELS_CHANGED_EVENT } from "../settings";
 import { CONTENT_LIMITS } from "../utils/shared/constants";
 import { ModelSelector } from "./ModelSelector";
 import { ContextPreview } from "./ContextPreview";
@@ -331,7 +331,12 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
     loadModels();
     const interval = setInterval(loadModels, 30000);
-    return () => clearInterval(interval);
+    // First-run setup saves a key and announces it so the selector updates at once.
+    window.addEventListener(MODELS_CHANGED_EVENT, loadModels);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(MODELS_CHANGED_EVENT, loadModels);
+    };
   }, [multiProviderSettings.ollamaBaseUrl]);
 
   // Ensure selectedModel is valid
@@ -1281,7 +1286,9 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
             <div className="rr-copilot-setup-hint" role="note">
               <span className="rr-copilot-setup-hint__title">No model available</span>
               <span className="rr-copilot-setup-hint__body">
-                Add an API key in Settings → Roam Depot → Roam Copilot, or start Ollama.
+                {messages.length === 0
+                  ? "Finish the setup above to choose a model."
+                  : "Add an API key in Settings → Roam Depot → Roam Copilot, or start Ollama."}
               </span>
             </div>
           ) : (

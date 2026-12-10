@@ -23,7 +23,11 @@ export let multiProviderSettings: MultiProviderSettings = {
   ollamaBaseUrl: "http://localhost:11434",
   customOpenAIBaseUrl: "https://api.openai.com/v1",
   customModels: {},
+  graphTools: true,
 };
+
+/** Window event fired when keys or the current model change outside the selector. */
+export const MODELS_CHANGED_EVENT = "rr-copilot-models-changed";
 
 // Roam extensionAPI handle, captured on load so UI code can persist settings.
 let extensionAPIRef: any = null;
@@ -41,6 +45,17 @@ export function saveCurrentModel(model: string, provider?: string) {
     }
   } catch (error) {
     console.warn("Could not save model setting:", error);
+  }
+}
+
+/** Persist an API key entered outside the Roam settings panel (e.g. first-run setup). */
+export function saveApiKey(providerId: string, apiKey: string) {
+  const value = apiKey.trim();
+  multiProviderSettings.apiKeys[providerId] = value;
+  try {
+    extensionAPIRef?.settings.set(`copilot-api-key-${providerId}`, value);
+  } catch (error) {
+    console.warn("Could not save API key:", error);
   }
 }
 
@@ -82,6 +97,15 @@ export function loadInitialSettings(extensionAPI: any) {
 
   const savedTemperature = parseFloat(get("copilot-temperature"));
 
+  // Default on. Store it so Roam's settings switch, which reads the stored value, shows it as on.
+  if (get("copilot-graph-tools") === undefined || get("copilot-graph-tools") === null) {
+    try {
+      extensionAPI.settings.set("copilot-graph-tools", true);
+    } catch {
+      // Settings unavailable; the in-memory default still applies.
+    }
+  }
+
   multiProviderSettings = {
     apiKeys,
     currentModel: keepSavedOllamaModel ? savedModel : match?.model || "",
@@ -100,6 +124,7 @@ export function loadInitialSettings(extensionAPI: any) {
       get("copilot-custom-openai-base-url") || "https://api.openai.com/v1"
     ),
     customModels,
+    graphTools: get("copilot-graph-tools") !== false,
   };
 }
 
@@ -476,6 +501,21 @@ export function initPanelConfig(extensionAPI: any) {
               multiProviderSettings.responseLanguage = value.trim();
               extensionAPI.settings.set("copilot-response-language", multiProviderSettings.responseLanguage);
             }
+          },
+        },
+      },
+      {
+        id: "copilot-graph-tools",
+        name: "Search Your Graph",
+        description:
+          "Let the model search pages, backlinks and daily notes across your graph when the visible context isn't enough. Works with OpenAI, Anthropic, Gemini, DeepSeek and xAI.",
+        action: {
+          type: "switch",
+          value: multiProviderSettings.graphTools !== false,
+          onChange: (evt: any) => {
+            const enabled = !!evt?.target?.checked;
+            multiProviderSettings.graphTools = enabled;
+            extensionAPI.settings.set("copilot-graph-tools", enabled);
           },
         },
       },

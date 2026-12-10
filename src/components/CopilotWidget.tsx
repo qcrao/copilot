@@ -15,11 +15,12 @@ import { ContextManager } from "../services/contextManager";
 import type { ContextItem } from "../services/contextManager";
 import { composeUnifiedContext } from "../services/contextComposer";
 import { multiProviderSettings } from "../settings";
-import { AI_PROVIDERS, inferProviderFromModel } from "../types";
+import { AI_PROVIDERS, AgentStep, inferProviderFromModel } from "../types";
 import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
 import { PromptTemplatesGrid } from "./PromptTemplatesGrid";
+import { SetupCard } from "./SetupCard";
 import { MessageList } from "./MessageList";
 import { PromptBuilder } from "../utils/promptBuilder";
 import { measureAsync } from "../utils/performance";
@@ -55,6 +56,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   });
 
   const [pageContext, setPageContext] = useState<PageContext | null>(null);
+  // First-run setup: shown until a model is configured and the user moves on.
+  const [showSetup, setShowSetup] = useState(() => !multiProviderSettings.currentModel);
   const pageContextRef = useRef<PageContext | null>(null);
   const [isContextLocked, setIsContextLocked] = useState(false);
   const [, setPreservedContext] = useState<PageContext | null>(null);
@@ -1155,6 +1158,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
           text: string;
           isComplete: boolean;
           usage?: any;
+          step?: AgentStep;
         }>;
 
         try {
@@ -1232,6 +1236,20 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                 };
               });
               break;
+            } else if (chunk.step) {
+              // A graph lookup started or finished: upsert it into the trace
+              const step = chunk.step;
+              setState((prev) => ({
+                ...prev,
+                messages: prev.messages.map((msg) => {
+                  if (msg.id !== streamingMessageId) return msg;
+                  const steps = msg.steps ? [...msg.steps] : [];
+                  const index = steps.findIndex((s) => s.id === step.id);
+                  if (index >= 0) steps[index] = { ...steps[index], ...step };
+                  else steps.push(step);
+                  return { ...msg, steps };
+                }),
+              }));
             } else {
               // Update streaming content
               streamingContent += chunk.text;
@@ -2363,10 +2381,21 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                     />
                   </div>
                 )}
-                <PromptTemplatesGrid 
-                  onPromptSelect={handlePromptSelect} 
-                  onTemplateSettingsChanged={() => setTemplateSettingsVersion(prev => prev + 1)}
-                />
+                {showSetup && state.messages.length === 0 ? (
+                  <SetupCard
+                    pageTitle={pageContext?.currentPage?.title}
+                    onAsk={(question) => {
+                      setShowSetup(false);
+                      handleSendMessage(question);
+                    }}
+                    onSkip={() => setShowSetup(false)}
+                  />
+                ) : (
+                  <PromptTemplatesGrid 
+                    onPromptSelect={handlePromptSelect} 
+                    onTemplateSettingsChanged={() => setTemplateSettingsVersion(prev => prev + 1)}
+                  />
+                )}
               </div>
             ) : (
               <>
