@@ -181,8 +181,7 @@ export interface ConversationListState {
   showList: boolean;
 }
 
-// Prompt Template interfaces
-
+// An entry in the "/" menu (a skill, shaped for PromptMenu)
 export interface PromptTemplate {
   id: string;
   title: string;
@@ -193,21 +192,6 @@ export interface PromptTemplate {
   color: string;
   requiresContext: boolean;
   contextType?: "current-page" | "date-range" | "selected-text";
-}
-
-export interface PromptTemplateSettings {
-  hiddenTemplates: string[]; // Array of template IDs that are hidden
-}
-
-export interface CustomPromptTemplate extends PromptTemplate {
-  isCustom: true;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface UserTemplateSettings {
-  customTemplates: CustomPromptTemplate[];
-  hiddenCustomTemplates: string[]; // Array of custom template IDs that are hidden
 }
 
 // Universal search interfaces for @ symbol triggered search

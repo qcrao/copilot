@@ -33,24 +33,16 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 
 - **User-friendly Interface** - Draggable, resizable, and minimizable
 - **Conversation History** - Never lose your AI conversations
-- **Quick Templates** - Pre-built prompts for common workflows
+- **Skills** - One-click workflows, built in or written by you
 - **Command Palette** - Keyboard shortcuts for power users
-- **Smart Input Features** - @ to search pages, drag & drop blocks, / for templates
+- **Smart Input Features** - @ to search pages, drag & drop blocks, / to run a skill
 
-### 📝 **Powerful Templates**
+### ⚡ **Skills**
 
-- **Official Templates** - Pre-built prompts for common workflows
-
-  - Insights
-  - Writing assistance
-
-- **Custom Templates** - Create your own templates
-  - Define custom prompts
-  - Add descriptions and icons
-  - Organize by categories
-
-<img src="https://github.com/qcrao/copilot/blob/main/assets/prompt-template.png?raw=true" width="400">
-
+- **Built-in skills** - Meeting notes, Plan next actions, Find connections, Reflect, Brainstorm, Research questions. They search your graph and can propose blocks to write back, which you review before anything changes
+- **Your own skills** - A skill is just a Roam page under `Copilot/Skills/`: write what you want done, run it from the home screen or with `/`
+- **Customize a built-in** - Copy it to an editable page and change it in Roam
+- **Coming from custom templates?** They turn into skill pages in one click; the old templates are hidden, not deleted
 
 ## 🚀 Quick Start
 

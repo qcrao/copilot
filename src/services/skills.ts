@@ -6,7 +6,8 @@
 // Running a skill sends the instruction as the user's request, so the model
 // can use the graph tools and propose writes like any other request.
 import { CopilotRunRequest } from "./blockActions";
-import { UserTemplateService } from "./userTemplateService";
+import { hideLegacyTemplates, readLegacyTemplates } from "./legacyTemplates";
+import { BUILTIN_SKILLS, BuiltinSkill } from "../data/builtinSkills";
 import {
   COPILOT_NAMESPACE,
   OutlineNode,
@@ -23,6 +24,33 @@ export interface Skill {
   title: string;
   name: string;
   description: string;
+  /** Set for skills that ship with Copilot (no page; the instruction is in code) */
+  builtin?: BuiltinSkill;
+}
+
+const BUILTIN_ID_PREFIX = "builtin:";
+
+const asSkill = (builtin: BuiltinSkill): Skill => ({
+  uid: `${BUILTIN_ID_PREFIX}${builtin.id}`,
+  title: `${SKILL_PREFIX}${builtin.name}`,
+  name: builtin.name,
+  description: builtin.description,
+  builtin,
+});
+
+/**
+ * Built-in skills, minus the ones the user has customized: a skill page with
+ * the same name replaces the built-in.
+ */
+export function listBuiltinSkills(userSkills: Skill[] = listSkills()): Skill[] {
+  const taken = new Set(userSkills.map((skill) => skill.name.toLowerCase()));
+  return BUILTIN_SKILLS.filter((skill) => !taken.has(skill.name.toLowerCase())).map(asSkill);
+}
+
+/** The user's skills first, then the built-ins they haven't replaced. */
+export function listAllSkills(): Skill[] {
+  const userSkills = listSkills();
+  return [...userSkills, ...listBuiltinSkills(userSkills)];
 }
 
 const DESCRIPTION_RE = /^description::\s*/i;
@@ -112,23 +140,35 @@ export function readSkillInstruction(title: string): string | null {
 }
 
 /**
- * Build the request for a skill run. The instruction goes in <block> tags,
- * which aiService also reads to detect the user's language.
+ * Build the request for a skill run. The instruction goes in <skill> (or
+ * <builtin-skill>) tags, which aiService reads to pick the reply language.
  */
 export function buildSkillRequest(
-  skill: Pick<Skill, "title" | "name">,
+  skill: Pick<Skill, "title" | "name" | "builtin">,
   vars: SkillVariables,
   extra?: string
 ): CopilotRunRequest | null {
+  const display = `Skill: ${skill.name}${extra?.trim() ? ` — ${extra.trim()}` : ""}`;
+  const note = extra?.trim() ? `\n\nThe user added: ${extra.trim()}` : "";
+  if (skill.builtin) {
+    // Built-ins are written in English for everyone, so the reply follows the
+    // notes' language instead (aiService reads the <builtin-skill> tag)
+    const filled = fillSkillVariables(skill.builtin.instruction, vars);
+    return {
+      display,
+      prompt:
+        `Run the built-in skill "${skill.name}". Follow its instructions below as the user's request.\n\n` +
+        `<builtin-skill>\n${filled}\n</builtin-skill>${note}`,
+    };
+  }
   const instruction = readSkillInstruction(skill.title);
   if (!instruction) return null;
   const filled = fillSkillVariables(instruction, vars);
-  const note = extra?.trim() ? `\n\nThe user added: ${extra.trim()}` : "";
   return {
-    display: `Skill: ${skill.name}${extra?.trim() ? ` — ${extra.trim()}` : ""}`,
+    display,
     prompt:
-      `Run the skill [[${skill.title}]]. Follow its instructions below as the user's request. ` +
-      `Write in the same language as the skill.\n\n<block>\n${filled}\n</block>${note}`,
+      `Run the skill [[${skill.title}]]. Follow its instructions below as the user's request.\n\n` +
+      `<skill>\n${filled}\n</skill>${note}`,
   };
 }
 
@@ -162,11 +202,10 @@ const skillOutline = (description: string, instruction: string): SkillOutline =>
 };
 
 const STARTER = skillOutline(
-  "Turn this week's daily notes into a short review",
+  "Say in one line what this skill does",
   [
-    "Read my daily notes from the last 7 days, up to {today}.",
-    "Summarize what I worked on, what I finished, and what is still open.",
-    'Propose the review as blocks on {today} under a block called "Weekly review".',
+    "Read {page} and pick out the three most important points.",
+    'Propose them as blocks on {today} under a block called "Key points from {page}".',
   ].join("\n")
 );
 
@@ -193,8 +232,23 @@ async function writeSkillPage(name: string, outline: SkillOutline): Promise<stri
 }
 
 /** Create a new skill page from a starter outline and open it. Returns its title. */
-export async function createSkill(name = "Weekly review"): Promise<string> {
+export async function createSkill(name = "My skill"): Promise<string> {
   const title = await writeSkillPage(name, STARTER);
+  await openPage(title);
+  return title;
+}
+
+/**
+ * Copy a built-in skill into an editable page, which from then on replaces the
+ * built-in. Returns the page title.
+ */
+export async function customizeBuiltinSkill(builtin: BuiltinSkill): Promise<string> {
+  const existing = `${SKILL_PREFIX}${builtin.name}`;
+  if (getPageUid(existing)) {
+    await openPage(existing);
+    return existing;
+  }
+  const title = await writeSkillPage(builtin.name, skillOutline(builtin.description, builtin.instruction));
   await openPage(title);
   return title;
 }
@@ -217,11 +271,17 @@ export async function createSkillFromTemplate(
  * template (not delete it, so nothing is lost). Returns the new page titles.
  */
 export async function moveCustomTemplatesToSkills(): Promise<string[]> {
-  const templates = await UserTemplateService.getVisibleCustomTemplates();
+  const templates = await readLegacyTemplates();
   const titles: string[] = [];
-  for (const template of templates) {
-    titles.push(await createSkillFromTemplate(template));
-    await UserTemplateService.hideTemplate(template.id);
+  const moved: string[] = [];
+  try {
+    for (const template of templates) {
+      titles.push(await createSkillFromTemplate(template));
+      moved.push(template.id);
+    }
+  } finally {
+    // Hide whatever was copied, even if a later one failed
+    await hideLegacyTemplates(moved);
   }
   return titles;
 }

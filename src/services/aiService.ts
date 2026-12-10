@@ -24,7 +24,7 @@ export function graphToolsEnabledFor(providerId: string | undefined): boolean {
   return multiProviderSettings.graphTools !== false && !!providerId && TOOL_CAPABLE_PROVIDERS.has(providerId);
 }
 
-// Default universal assistant prompt (not shown in template panel)
+// Default universal assistant prompt
 const UNIVERSAL_ASSISTANT_PROMPT = `You are an intelligent note assistant designed to help with various knowledge work tasks. Your role is to provide helpful, contextual assistance based on the user's notes and current needs.
 
 **YOUR CAPABILITIES:**
@@ -81,7 +81,6 @@ export class AIService {
     userMessage: string,
     context: string,
     conversationHistory: ChatMessage[] = [],
-    customPrompt?: string,
     signal?: AbortSignal
   ): AsyncGenerator<{
     text: string;
@@ -125,7 +124,6 @@ export class AIService {
     const systemMessage =
       this.getSystemMessage(
         context,
-        customPrompt,
         contextAnalysis,
         conversationHistory,
         userMessage
@@ -150,7 +148,6 @@ export class AIService {
         hasApiKey: !!providerInfo.apiKey,
         userMessageLength: finalUserMessage.length,
         systemMessageLength: systemMessage.length,
-        customPromptProvided: !!customPrompt,
         contextLength: context.length,
       });
 
@@ -196,20 +193,51 @@ export class AIService {
   }
 
   /**
+   * The user's own note text from the context: outline lines only, without
+   * Copilot's pages (skills, memory) or the English labels and guidelines that
+   * would otherwise outweigh short notes in language detection.
+   */
+  private static notesText(context: string): string {
+    return context
+      .split("**IMPORTANT GUIDELINES:**")[0]
+      .split(/\n(?=\*\*Page: )/)
+      .filter((section) => !section.startsWith("**Page: Copilot/"))
+      .join("\n")
+      .split("\n")
+      .filter((line) => /^\s*- /.test(line) && !/^\s*- [\w ]+::/.test(line))
+      .join("\n");
+  }
+
+  /**
    * Build the response-language instruction. An explicit setting wins;
    * otherwise the language is detected from text the user wrote (current
-   * message, then the selected template, then earlier user messages) and named
+   * message, then earlier user messages; skills use their own rule) and named
    * explicitly, because the English instructions and notes otherwise pull the
    * model toward English.
    */
   private static getLanguageInstruction(
     userMessage: string,
-    customPrompt: string | undefined,
-    conversationHistory: ChatMessage[]
+    conversationHistory: ChatMessage[],
+    context = ""
   ): string {
     const configured = multiProviderSettings.responseLanguage?.trim();
     if (configured) {
       return `\n\n**LANGUAGE REQUIREMENT:** Always respond in ${configured}.`;
+    }
+
+    // Skills: a user's skill written in a non-Latin script sets the reply
+    // language; built-ins and English skills (often customized built-ins)
+    // answer in the language of the notes they run on instead.
+    const skillMatch = userMessage.match(/<(builtin-skill|skill)>\n([\s\S]*?)\n<\/\1>/);
+    if (skillMatch) {
+      const language =
+        (skillMatch[1] === "skill" ? detectScriptLanguage(skillMatch[2]) : undefined) ??
+        detectScriptLanguage(this.notesText(context) || context);
+      return language
+        ? `\n\n**LANGUAGE REQUIREMENT:** Respond in ${language}, ` +
+            `even though parts of the instructions or notes are in another language.`
+        : `\n\n**LANGUAGE REQUIREMENT:** Respond in the language the user's notes are written in, ` +
+            `not necessarily the language of the skill instructions.`;
     }
 
     const lastUserMessage = [...conversationHistory]
@@ -220,7 +248,7 @@ export class AIService {
     const quoted = Array.from(userMessage.matchAll(/<block>\n([\s\S]*?)\n<\/block>/g))
       .map((m) => m[1])
       .join("\n");
-    const userText = [userMessage, customPrompt, lastUserMessage].find(
+    const userText = [userMessage, lastUserMessage].find(
       (t) => t && t.trim()
     );
     const detected =
@@ -237,7 +265,6 @@ export class AIService {
 
   private static getSystemMessage(
     context: string,
-    customPrompt?: string,
     contextAnalysis?: {
       hasSelectedText: boolean;
       hasCurrentPage: boolean;
@@ -252,8 +279,8 @@ export class AIService {
     // Get response language setting
     const languageInstruction = this.getLanguageInstruction(
       userMessage,
-      customPrompt,
-      conversationHistory
+      conversationHistory,
+      context
     );
 
     // Add a consistent citation policy so the assistant includes Roam block UIDs in replies
@@ -266,11 +293,8 @@ export class AIService {
     // Generate context-specific guidance
     const contextGuidance = this.generateContextGuidance(contextAnalysis);
 
-    // Determine conversation stage
-    const isFirstRound = conversationHistory.length === 0;
-    
     aiLogger.debug("Building system message", {
-      isFirstRound,
+      isFirstRound: conversationHistory.length === 0,
       hasContext: !!context,
       contextLength: context?.length || 0,
     });
@@ -278,12 +302,6 @@ export class AIService {
     // NEW OPTIMIZATION: Context is now always placed in user message, not system message
     // This prevents context from being truncated in long conversations
 
-    // First round with custom prompt (Template): Use template as system message (without context)
-    if (isFirstRound && customPrompt) {
-      return `${customPrompt}${contextGuidance}${citationPolicy}${languageInstruction}`;
-    }
-    
-    // For all other cases (second round onwards, or first round without template), use universal assistant (without context)
     return `${UNIVERSAL_ASSISTANT_PROMPT}${contextGuidance}${citationPolicy}${languageInstruction}`;
   }
 
@@ -483,7 +501,7 @@ export class AIService {
       });
     }
 
-    // Template-only requests have no user text; never send an empty message.
+    // Never send an empty user message.
     if (finalUserMessage.trim()) {
       messages.push({ role: "user", content: finalUserMessage });
     } else if (messages[messages.length - 1]?.role !== "user") {

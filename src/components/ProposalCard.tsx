@@ -3,6 +3,7 @@
 // written (Roam syntax kept, nothing clipped; block refs shown the way Roam
 // will render them, with the raw ((uid)) on hover) and writes only on Apply.
 import React, { useState } from "react";
+import { Button } from "@blueprintjs/core";
 import { ProposedBlock, WriteProposal } from "../types";
 import { countBlocks, outlineToText, parseOutline } from "../services/writeTools";
 import { getBlockText } from "../services/blockActions";
@@ -176,38 +177,36 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: original, 
       {(pending || status === "applying") && (
         <div className="rr-copilot-proposal-actions">
           {draft !== null ? (
-            <button type="button" className="rr-copilot-proposal-btn is-primary" onClick={finishEditing}>
-              Done editing
-            </button>
+            <Button small intent="primary" icon="tick" text="Done editing" onClick={finishEditing} />
           ) : (
             <>
-              <button
-                type="button"
-                className="rr-copilot-proposal-btn is-primary"
-                disabled={status === "applying"}
+              <Button
+                small
+                intent="primary"
+                icon={isAdd ? "add" : "tick"}
+                loading={status === "applying"}
+                text={isAdd ? `Add ${plural(count)}` : "Apply change"}
                 onClick={() => onAction(proposal, "apply")}
-              >
-                {status === "applying" ? "Writing…" : isAdd ? `Add ${plural(count)}` : "Apply change"}
-              </button>
-              <button
-                type="button"
-                className="rr-copilot-proposal-btn"
+              />
+              <Button
+                small
+                minimal
+                icon="edit"
+                text="Edit"
+                title="Edit before applying"
                 disabled={status === "applying"}
                 onClick={() => {
                   setDraft(isAdd ? outlineToText(proposal.blocks) : proposal.newText || "");
                   setDraftError("");
                 }}
-              >
-                Edit first
-              </button>
-              <button
-                type="button"
-                className="rr-copilot-proposal-btn"
+              />
+              <Button
+                small
+                minimal
+                text="Discard"
                 disabled={status === "applying"}
                 onClick={() => onAction(proposal, "discard")}
-              >
-                Discard
-              </button>
+              />
             </>
           )}
         </div>
@@ -216,9 +215,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: original, 
       {done && (
         <div className="rr-copilot-proposal-receipt">
           {isAdd ? `Added ${plural(proposal.written?.blocks.length ?? count)}.` : "Changed."}
-          <button type="button" className="rr-copilot-proposal-link" onClick={() => onAction(proposal, "undo")}>
-            Undo
-          </button>
+          <Button small minimal icon="undo" text="Undo" onClick={() => onAction(proposal, "undo")} />
         </div>
       )}
       {status === "undone" && <div className="rr-copilot-proposal-note">Undone.</div>}

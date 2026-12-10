@@ -12,7 +12,7 @@ export const CONTENT_LIMITS = {
 // UI Constants
 export const UI_CONSTANTS = {
   CHAT_INPUT: {
-    PLACEHOLDER_TEXT: "Ask anything — drag blocks, @ for pages, / for prompts",
+    PLACEHOLDER_TEXT: "Ask anything · @ page · / skill",
   },
 } as const;
 

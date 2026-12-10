@@ -126,7 +126,7 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
         color: 'var(--rc-text-muted, #586069)',
         fontWeight: '600'
       }}>
-        {filter ? `Matching "${filter}"` : 'Skills and templates'}
+        {filter ? `Matching "${filter}"` : 'Skills'}
         <span style={{ float: 'right', color: 'var(--rc-text-faint, #8e9297)' }}>
           {prompts.length} result{prompts.length !== 1 ? 's' : ''}
         </span>

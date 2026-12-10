@@ -182,7 +182,7 @@ export const SetupCard: React.FC<SetupCardProps> = ({ pageTitle, onAsk, onSkip }
             ))}
             {ready && (
               <button type="button" className="rr-copilot-setup-skip" onClick={onSkip}>
-                Browse prompt templates instead
+                Browse skills instead
               </button>
             )}
           </div>

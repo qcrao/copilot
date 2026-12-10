@@ -1,6 +1,6 @@
 // src/components/MessageList.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Icon } from "@blueprintjs/core";
+import { Button, Icon } from "@blueprintjs/core";
 import { ChatMessage, WriteProposal } from '../types';
 import { CollapsibleMessage } from './CollapsibleMessage';
 import { AgentTrace } from "./AgentTrace";
@@ -77,25 +77,25 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        marginBottom: '6px',
+        marginBottom: '2px',
         gap: '6px'
       }}>
         <div style={{
-          width: '28px',
-          height: '28px',
+          width: '22px',
+          height: '22px',
           borderRadius: '50%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: 'var(--rc-bg, white)',
           color: 'var(--rc-text-muted, #666)',
-          fontSize: '16px',
+          fontSize: '13px',
           border: '1px solid var(--rc-border, #e1e4e8)'
         }}>
           {loadingModelInfo?.blueprintIcon ? (
             <Icon 
               icon={loadingModelInfo.blueprintIcon}
-              size={16}
+              size={13}
               style={{ 
                 color: loadingModelInfo.color || '#666'
               }}
@@ -105,8 +105,8 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
               src={loadingModelInfo.iconUrl} 
               alt={`${loadingModelInfo.name} logo`}
               style={{
-                width: '20px',
-                height: '20px',
+                width: '15px',
+                height: '15px',
                 objectFit: 'contain',
                 borderRadius: '4px'
               }}
@@ -139,18 +139,12 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
             }}>
               {loadingModelInfo?.name || 'AI Assistant'}
             </span>
-            <span style={{
-              fontSize: '11px',
-              color: 'var(--rc-text-muted, #666)'
-            }}>
-              {currentProvider}
-            </span>
           </div>
         </div>
       </div>
 
       {/* Loading Content */}
-      <div style={{ marginLeft: '34px', marginRight: '8px' }}>
+      <div style={{ marginLeft: '28px' }}>
         <div style={{
           padding: '10px 14px',
           backgroundColor: 'var(--rc-bg-muted, #f1f3f5)',
@@ -214,20 +208,20 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        marginBottom: '6px',
+        marginBottom: '2px',
         gap: '6px'
       }}>
         {/* Avatar/Icon */}
         <div className="rr-copilot-avatar" style={{
-          width: '28px',
-          height: '28px',
+          width: '22px',
+          height: '22px',
           borderRadius: '50%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: isUser ? '#393a3d' : 'white', // Keep white behind AI model logos in both themes
           color: 'white',
-          fontSize: '16px',
+          fontSize: '13px',
           flexShrink: 0,
           overflow: 'hidden',
           border: isUser ? 'none' : '1px solid #e1e4e8' // Subtle border for AI avatars
@@ -257,7 +251,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
             modelInfo?.blueprintIcon ? (
               <Icon 
                 icon={modelInfo.blueprintIcon}
-                size={16}
+                size={13}
                 style={{ 
                   color: modelInfo.color || '#666'
                 }}
@@ -267,8 +261,8 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
                 src={modelInfo.iconUrl} 
                 alt={`${modelInfo.name} logo`}
                 style={{
-                  width: '20px',
-                  height: '20px',
+                  width: '15px',
+                  height: '15px',
                   objectFit: 'contain',
                   borderRadius: '4px' // Subtle rounding for square logos
                 }}
@@ -297,23 +291,30 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
             alignItems: 'center',
             gap: '6px'
           }}>
-            <span style={{
-              fontWeight: '600',
-              fontSize: '13px',
-              color: 'var(--rc-text, #333)'
-            }}>
+            <span
+              style={{
+                fontWeight: '600',
+                fontSize: '13px',
+                color: 'var(--rc-text, #333)'
+              }}
+              title={!isUser && message.modelProvider ? getProviderDisplayName(message.modelProvider) : undefined}
+            >
               {isUser ? 'You' : (modelInfo?.name || 'AI Assistant')}
             </span>
-            {!isUser && message.modelProvider && (
-              <span style={{
-                fontSize: '11px',
-                color: 'var(--rc-text-muted, #666)'
-              }}>
-                {getProviderDisplayName(message.modelProvider)}
-              </span>
-            )}
           </div>
         </div>
+
+        {/* Copy, shown on hover */}
+        {!isStreaming && message.content.trim() && (
+          <Button
+            minimal
+            small
+            className="rr-copilot-copy-btn"
+            icon={copiedMessageIndex === index ? "tick" : "duplicate"}
+            onClick={() => onCopyMessage(message.content, index)}
+            title="Copy message"
+          />
+        )}
 
         {/* Timestamp */}
         <div style={{
@@ -327,13 +328,12 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
 
       {/* Message Content */}
       <div className="rr-copilot-message-container" style={{
-        marginLeft: '34px', // Align with content under avatar
-        marginRight: '6px', // Further reduced for compactness
+        marginLeft: '28px', // Align with the name, after the avatar
         position: 'relative'
       }}>
         <div style={{
           width: '100%',
-          padding: isUser ? '6px 0' : '6px 12px 6px 0', // Reduced padding
+          padding: '2px 0 4px',
           backgroundColor: 'transparent',
           borderRadius: '0',
           border: 'none',
@@ -341,8 +341,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           lineHeight: '1.5', // Tighter line height
           wordBreak: 'break-word',
           marginBottom: '3px', // Reduced spacing
-          color: isUser ? 'var(--rc-text, #374151)' : 'var(--rc-text, #374151)',
-          paddingRight: '32px' // Make room for copy button
+          color: 'var(--rc-text, #374151)',
         }}>
           {!isUser && message.steps && message.steps.length > 0 && (
             <AgentTrace steps={message.steps} isStreaming={isStreaming} />
@@ -368,41 +367,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           )}
         </div>
 
-        {/* Copy Button - positioned at bottom right */}
-        <div 
-          className="rr-copilot-copy-button-container"
-          style={{
-            position: 'absolute',
-            bottom: '3px',
-            right: '0px',
-            display: 'flex',
-            alignItems: 'flex-end'
-          }}
-        >
-          <Icon
-            icon={copiedMessageIndex === index ? "tick" : "duplicate"}
-            onClick={() => onCopyMessage(message.content, index)}
-            className="rr-copilot-copy-icon"
-            style={{
-              color: "var(--rc-text-muted, #666)",
-              cursor: 'pointer',
-              fontSize: '14px',
-              transition: 'opacity 0.2s ease',
-              background: 'none',
-              border: 'none',
-              boxShadow: 'none',
-              padding: '0',
-              margin: '0'
-            }}
-            title="Copy message"
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.opacity = '1';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.opacity = '0.7';
-            }}
-          />
-        </div>
+
       </div>
     </div>
   );

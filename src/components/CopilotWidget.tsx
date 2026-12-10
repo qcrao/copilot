@@ -20,10 +20,9 @@ import { applyProposal, undoProposal } from "../services/writeTools";
 import { COPILOT_RUN_EVENT, takePendingCopilotRun } from "../services/blockActions";
 import { Skill, buildSkillRequest } from "../services/skills";
 import { openPage } from "../services/copilotPages";
-import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
-import { PromptTemplatesGrid } from "./PromptTemplatesGrid";
+import { HomePanel } from "./HomePanel";
 import { SetupCard } from "./SetupCard";
 import { MessageList } from "./MessageList";
 import { PromptBuilder } from "../utils/promptBuilder";
@@ -142,15 +141,9 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   useEffect(() => {
     conversationIdRef.current = currentConversationId;
   }, [currentConversationId]);
-  const [showTemplates, setShowTemplates] = useState(false);
   const [dateNotesCache, setDateNotesCache] = useState<{
     [date: string]: string;
   }>({});
-  const [selectedTemplate, setSelectedTemplate] = useState<{
-    id: string;
-    prompt: string;
-  } | null>(null);
-  const [templateSettingsVersion, setTemplateSettingsVersion] = useState(0);
   // Floating window geometry, restored from the last session on this device
   const [initialGeometry] = useState(loadGeometry);
   const [windowPosition, setWindowPosition] = useState<{
@@ -677,7 +670,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
   const handleSendMessage = async (
     messageInput: string | any,
-    templateInfo?: { id: string; prompt: string },
     options?: { display?: string }
   ) => {
     if (state.isLoading) return;
@@ -731,59 +723,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       }
     }
 
-    // Check if we're using a selected template
-    let customPrompt: string | undefined = undefined;
     let actualUserMessage = finalUserMessage;
-    let templateRequiresCurrentPage = false;
-
-    // Check if we have template info passed directly or from state
-    // Block actions carry their own instruction; don't apply a selected template to them
-    const currentTemplate = templateInfo || (options?.display ? null : selectedTemplate);
-
-    if (currentTemplate) {
-      customPrompt = currentTemplate.prompt;
-      actualUserMessage = ""; // Clear user message since we're using the template as system prompt
-      copilotDebugLog(
-        "🎯 Using template:",
-        currentTemplate.id,
-        "- using as custom system prompt"
-      );
-      copilotDebugLog(
-        "🎯 Custom prompt set to:",
-        customPrompt.substring(0, 100) + "..."
-      );
-
-      // Check if this template requires current page context
-      const template = PROMPT_TEMPLATES.find(
-        (t) => t.id === currentTemplate.id
-      );
-      templateRequiresCurrentPage =
-        template?.requiresContext === true &&
-        template?.contextType === "current-page";
-
-      if (templateRequiresCurrentPage) {
-        copilotDebugLog(
-          "🔄 Template requires current page context, will refresh context"
-        );
-      }
-
-      // Clear the selected template state if it was used
-      if (selectedTemplate) {
-        setSelectedTemplate(null);
-      }
-    } else {
-      copilotDebugLog("📝 No template selected. User message will be sent as-is.");
-      copilotDebugLog(
-        "📝 First 100 chars of user message:",
-        userMessage.substring(0, 100)
-      );
-    }
-
-    // If we have a custom prompt but no actual user message, provide a default prompt to trigger AI response
-    if (customPrompt && !actualUserMessage.trim()) {
-      actualUserMessage =
-        "Please analyze the current context and provide insights.";
-    }
 
     // Block actions don't come from the input box: leave the user's draft alone
     if (typeof messageInput === "string" && !options?.display) {
@@ -800,8 +740,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     const datePattern = /\[(\d{4}-\d{2}-\d{2})\]/g;
     const dateMatches = userMessage.match(datePattern);
 
-    if (dateMatches && !customPrompt) {
-      // Only add date notes if we're not using a custom prompt template
+    if (dateMatches) {
       for (const dateMatch of dateMatches) {
         const dateString = dateMatch.slice(1, -1); // Remove brackets
         const cachedNotes = dateNotesCache[dateString];
@@ -855,28 +794,14 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         });
       }
       
-      // Only refresh context if template specifically requires it AND context is not locked
-      if (templateRequiresCurrentPage && !isContextLocked) {
-        copilotDebugLog("🔄 Refreshing page context for template (context not locked)");
-        try {
-          // Get fresh context directly without relying on state updates
-          const latestContext = await RoamService.getPageContext();
-          currentContext = latestContext;
-          copilotDebugLog(
-            "✅ Got fresh context for template directly from RoamService"
-          );
-        } catch (error) {
-          console.error("❌ Failed to refresh context for template:", error);
-          // Continue with existing context
-        }
-      } else if (isContextLocked) {
+      if (isContextLocked) {
         copilotDebugLog("🔒 Context is locked, using preserved context for send consistency");
       }
 
-      // Add user message (display the template content if using template, otherwise original message)
+      // Add the user's message (block actions and skills show their short label)
       addMessage({
         role: "user",
-        content: customPrompt ? customPrompt : userMessage,
+        content: userMessage,
         // Block actions and skills show a label; keep the full request for follow-ups
         ...(options?.display ? { promptContent: actualUserMessage } : {}),
       });
@@ -894,7 +819,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         dailyNoteBlocks: currentContext?.dailyNote?.blocks?.length || 0,
         linkedReferences: currentContext?.linkedReferences?.length || 0,
         sidebarNotes: currentContext?.sidebarNotes?.length || 0,
-        hasTemplateRefresh: templateRequiresCurrentPage && !isContextLocked,
         timestamp: new Date().toISOString()
       };
       
@@ -1041,12 +965,9 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       
       // Determine if this is the first round of conversation
       const isFirstRound = state.messages.length === 0;
-      const isFirstRoundWithTemplate = isFirstRound && !!customPrompt;
-      
+
       copilotDebugLog("🔄 Conversation stage:", {
         isFirstRound,
-        isFirstRoundWithTemplate,
-        hasCustomPrompt: !!customPrompt,
         messagesCount: state.messages.length
       });
 
@@ -1141,7 +1062,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
       copilotDebugLog("Sending message with context:", {
         isFirstRound,
-        isFirstRoundWithTemplate,
         currentPage: filteredContext?.currentPage?.title,
         traditionalBlocksCount:
           filteredContext?.currentPage?.blocks?.length || 0,
@@ -1182,8 +1102,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         // Use streaming response
         copilotDebugLog("🚀 Calling AI service with:", {
           userMessage: enhancedUserMessage,
-          hasCustomPrompt: !!customPrompt,
-          customPrompt: customPrompt,
         });
 
         let streamGenerator: AsyncGenerator<{
@@ -1199,7 +1117,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             enhancedUserMessage,
             contextString,
             state.messages,
-            customPrompt,
             abortController.signal
           );
         } catch (initError: any) {
@@ -1500,8 +1417,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     const request = takePendingCopilotRun();
     if (!request) return;
     setShowSetup(false);
-    setShowTemplates(false);
-    handleSendMessageRef.current(request.prompt, undefined, { display: request.display });
+    handleSendMessageRef.current(request.prompt, { display: request.display });
   }, []);
 
   useEffect(() => {
@@ -1817,84 +1733,15 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         setShowConversationList(false);
       }
 
-      // Hide templates if showing
-      if (showTemplates) {
-        setShowTemplates(false);
-      }
-
       // Call the parent's toggle function to minimize
       onToggle();
     },
-    [showConversationList, showTemplates, onToggle, isResizing, isDragging]
+    [showConversationList, onToggle, isResizing, isDragging]
   );
 
-  const handlePromptSelect = async (prompt: string) => {
-    copilotDebugLog("📝 Template selected:", prompt.substring(0, 100) + "...");
-
-    try {
-      // Import UserTemplateService dynamically to avoid circular imports
-      const {
-        UserTemplateService,
-      } = require("../services/userTemplateService");
-
-      // Get all templates (official + custom) - now async
-      const allTemplates = await UserTemplateService.getAllTemplates();
-
-      // Find the template that matches this prompt (try exact match first)
-      let template = allTemplates.find((t: any) => t.prompt === prompt);
-
-      // If no exact match, try to find by base prompt (before language instructions)
-      if (!template) {
-        template = allTemplates.find((t: any) => {
-          // Check if the prompt starts with the template's base prompt
-          const basePrompt = t.prompt.trim();
-          const normalizedPrompt = prompt.trim();
-
-          if (normalizedPrompt.startsWith(basePrompt)) {
-            // Check if the remaining part is just language instruction
-            const remainingText = normalizedPrompt
-              .substring(basePrompt.length)
-              .trim();
-            return (
-              remainingText === "" ||
-              remainingText.startsWith("IMPORTANT: Please respond")
-            );
-          }
-          return false;
-        });
-      }
-
-      if (template) {
-        copilotDebugLog("🎯 Found matching template:", template.id, template.title);
-
-        // Hide templates since we're sending a message
-        setShowTemplates(false);
-
-        // Send the prompt directly with template info
-        handleSendMessage(prompt, {
-          id: template.id,
-          prompt: template.prompt, // Use the original template prompt, not the modified one
-        });
-      } else {
-        console.error(
-          "❌ No matching template found for prompt:",
-          prompt.substring(0, 100) + "..."
-        );
-        copilotDebugLog(
-          "Available templates:",
-          allTemplates.map((t: any) => ({ id: t.id, title: t.title }))
-        );
-      }
-    } catch (error) {
-      console.error("Failed to load templates for prompt selection:", error);
-      // Fallback: still send the prompt even if we can't match it to a template
-      setShowTemplates(false);
-      handleSendMessage(prompt);
-    }
-  };
 
   // Skills: the page outline becomes the request, with {page}/{today} filled in
-  const handleRunSkill = (skill: Pick<Skill, "title" | "name">, extra?: string) => {
+  const handleRunSkill = (skill: Pick<Skill, "title" | "name" | "builtin">, extra?: string) => {
     const context = mentionedPageContext || pageContextRef.current;
     const request = buildSkillRequest(
       skill,
@@ -1906,8 +1753,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       return;
     }
     setShowSetup(false);
-    setShowTemplates(false);
-    handleSendMessage(request.prompt, undefined, { display: request.display });
+    handleSendMessage(request.prompt, { display: request.display });
   };
 
   const handleDateSelect = (date: string, notes: string) => {
@@ -1923,15 +1769,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     );
   };
 
-  const handleTemplateSelect = (templateId: string, prompt: string) => {
-    copilotDebugLog("📝 Template selected from slash command:", templateId);
-    // Note: For slash commands, the template content is already in the input
-    // We just need to set the template state so it's detected when sent
-    setSelectedTemplate({
-      id: templateId,
-      prompt: prompt,
-    });
-  };
 
   // Handle clicks outside conversation list to close it
   useEffect(() => {
@@ -2424,29 +2261,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             />
             <Icon icon={IconNames.LIGHTBULB} size={16} />
             <span>Roam Copilot</span>
-            {currentConversationId && (
-              <span
-                style={{
-                  fontSize: "12px",
-                  color: "var(--rc-text-muted, #666)",
-                  marginLeft: "8px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                }}
-              >
-                <span
-                  style={{
-                    width: "8px",
-                    height: "8px",
-                    borderRadius: "50%",
-                    backgroundColor: "#69B58E",
-                    display: "inline-block",
-                  }}
-                ></span>
-                Saved
-              </span>
-            )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
             <Button
@@ -2481,7 +2295,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
           }}
         >
           <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
-            {state.messages.length === 0 || showTemplates ? (
+            {state.messages.length === 0 ? (
               <div
                 style={{
                   height: "100%",
@@ -2489,30 +2303,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                   position: "relative",
                 }}
               >
-                {/* Close button for templates when in overlay mode */}
-                {state.messages.length > 0 && showTemplates && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "8px",
-                      right: "8px",
-                      zIndex: 10,
-                    }}
-                  >
-                    <Button
-                      minimal
-                      small
-                      icon="cross"
-                      onClick={() => setShowTemplates(false)}
-                      title="Hide prompt templates"
-                      style={{
-                        backgroundColor: "rgba(255, 255, 255, 0.9)",
-                        border: "1px solid var(--rc-border, #e1e4e8)",
-                      }}
-                    />
-                  </div>
-                )}
-                {showSetup && state.messages.length === 0 ? (
+                {showSetup ? (
                   <SetupCard
                     pageTitle={pageContext?.currentPage?.title}
                     onAsk={(question) => {
@@ -2522,11 +2313,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                     onSkip={() => setShowSetup(false)}
                   />
                 ) : (
-                  <PromptTemplatesGrid
-                    onPromptSelect={handlePromptSelect}
-                    onRunSkill={handleRunSkill}
-                    onTemplateSettingsChanged={() => setTemplateSettingsVersion(prev => prev + 1)}
-                  />
+                  <HomePanel onRunSkill={handleRunSkill} />
                 )}
               </div>
             ) : (
@@ -2560,7 +2347,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             disabled={false} // Don't disable input while loading
             onModelChange={handleModelChange}
             onDateSelect={handleDateSelect}
-            onTemplateSelect={handleTemplateSelect}
             onRunSkill={handleRunSkill}
             isLoading={state.isLoading} // Pass loading state for send button
             onCancel={handleCancelRequest} // Pass cancel handler
@@ -2569,7 +2355,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             onExcludeContextBlock={handleExcludeFromContext}
             isContextLocked={isContextLocked}
             hasConversationSpecificContext={hasConversationSpecificContext}
-            templateSettingsVersion={templateSettingsVersion}
             onMentionedPageChange={handleMentionedPageChange}
           />
         </div>

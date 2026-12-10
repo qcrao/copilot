@@ -19,19 +19,18 @@ import {
 } from "./ReferenceChip";
 import { RoamQuery } from "../utils/roamQuery";
 import { PromptMenu } from "./PromptMenu";
-import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatMessage, PromptTemplate } from "../types";
-import { UserTemplateService } from "../services/userTemplateService";
 import { UniversalSearchDropdown } from "./UniversalSearchDropdown";
 import { RoamService } from "../services/roamService";
 import { UniversalSearchResult } from "../types";
 import { multiProviderSettings, getAvailableModels, saveCurrentModel, MODELS_CHANGED_EVENT } from "../settings";
 import { CONTENT_LIMITS } from "../utils/shared/constants";
+import { Button } from "@blueprintjs/core";
 import { ModelSelector } from "./ModelSelector";
 import { ContextPreview } from "./ContextPreview";
 import { PageContext } from "../types";
 import { UI_CONSTANTS } from "../utils/shared/constants";
-import { SKILL_PREFIX, listSkills } from "../services/skills";
+import { Skill, listAllSkills } from "../services/skills";
 
 const SKILL_ID_PREFIX = "skill:";
 
@@ -43,9 +42,8 @@ interface ChatInputProps {
   value?: string;
   onChange?: (value: string) => void;
   onDateSelect?: (date: string, notes: string) => void;
-  onTemplateSelect?: (templateId: string, prompt: string) => void;
   /** Run a skill picked from the / menu; extra is any text typed before the slash. */
-  onRunSkill?: (skill: { title: string; name: string }, extra?: string) => void;
+  onRunSkill?: (skill: Skill, extra?: string) => void;
   isLoading?: boolean;
   onCancel?: () => void;
   context?: PageContext | null;
@@ -53,7 +51,6 @@ interface ChatInputProps {
   onExcludeContextBlock?: (uid: string) => void;
   isContextLocked?: boolean;
   hasConversationSpecificContext?: boolean;
-  templateSettingsVersion?: number;
   onMentionedPageChange?: (pageUid: string | null, pageTitle: string | null) => void;
 }
 
@@ -75,7 +72,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   value: controlledValue,
   onChange,
   onDateSelect,
-  onTemplateSelect,
   onRunSkill,
   isLoading = false,
   onCancel,
@@ -84,7 +80,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   onExcludeContextBlock,
   isContextLocked = false,
   hasConversationSpecificContext = false,
-  templateSettingsVersion = 0,
   onMentionedPageChange,
   },
   ref
@@ -102,7 +97,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   const [promptFilter, setPromptFilter] = useState("");
   const [selectedPromptIndex, setSelectedPromptIndex] = useState(0);
   const [filteredPrompts, setFilteredPrompts] = useState<PromptTemplate[]>([]);
-  const [allTemplates, setAllTemplates] = useState<PromptTemplate[]>(PROMPT_TEMPLATES);
   const [promptMenuPosition, setPromptMenuPosition] = useState({
     top: 0,
     left: 0,
@@ -174,7 +168,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
           return true; // Prevent TipTap's default handling
         }
 
-        // Handle prompt template Enter key at TipTap level to prevent default paragraph creation
+        // Handle "/" skill menu Enter key at TipTap level to prevent default paragraph creation
         if (
           showPromptMenu &&
           filteredPrompts.length > 0 &&
@@ -196,7 +190,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       attributes: {
         class: "rr-copilot-editor",
         style:
-          "outline: none; min-height: 52px; max-height: 120px; overflow-y: auto; line-height: 1.5;",
+          "outline: none; min-height: 21px; max-height: 160px; overflow-y: auto; line-height: 1.5;",
         "data-placeholder": placeholder,
         tabindex: "0",
       },
@@ -263,45 +257,12 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
     if (commandMatch) {
       const beforeCommand = text.slice(0, commandMatch.index).trim();
 
-      if (template.id.startsWith(SKILL_ID_PREFIX)) {
-        const title = template.id.slice(SKILL_ID_PREFIX.length);
-        editor.commands.clearContent();
-        onChange?.("");
-        closePromptMenu();
-        onRunSkill?.({ title, name: title.slice(SKILL_PREFIX.length) }, beforeCommand);
-        setEditorContentVersion((prev) => prev + 1);
-        return;
-      }
-
-      let processedPrompt = template.prompt;
-
-      // Replace date placeholders
-      const today = new Date().toISOString().split("T")[0];
-      processedPrompt = processedPrompt.replace(/\[DATE\]/g, today);
-
-      // Combine any existing content before the command with the processed prompt
-      const finalContent = beforeCommand
-        ? `${beforeCommand} ${processedPrompt}`
-        : processedPrompt;
-
-      // Clear the input field first
+      const uid = template.id.slice(SKILL_ID_PREFIX.length);
+      const skill = listAllSkills().find((candidate) => candidate.uid === uid);
       editor.commands.clearContent();
-      if (onChange) {
-        onChange("");
-      }
-
-      // Notify parent component about template selection and send directly
-      if (onTemplateSelect) {
-        onTemplateSelect(template.id, processedPrompt);
-      }
-
-      // Close prompt menu
+      onChange?.("");
       closePromptMenu();
-
-      // Send the template content directly without showing in input
-      onSend(finalContent);
-
-      // Update content version to trigger canSend recalculation
+      if (skill) onRunSkill?.(skill, beforeCommand);
       setEditorContentVersion((prev) => prev + 1);
     } else {
       closePromptMenu();
@@ -319,20 +280,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   handlePromptSelectRef.current = handlePromptSelect;
   closePromptMenuRef.current = closePromptMenu;
 
-  // Load all visible templates (official + custom) on mount and when settings change
-  useEffect(() => {
-    const loadAllTemplates = async () => {
-      try {
-        const templates = await UserTemplateService.getAllVisibleTemplates();
-        setAllTemplates(templates);
-      } catch (error) {
-        console.error("Failed to load templates:", error);
-        setAllTemplates(PROMPT_TEMPLATES);
-      }
-    };
-
-    loadAllTemplates();
-  }, [templateSettingsVersion]);
 
   // Get all available models from providers with API keys
   useEffect(() => {
@@ -788,27 +735,38 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
   const filterPrompts = (filter: string) => {
     // Skills are pages the user edits, so read them fresh each time
-    const skills: PromptTemplate[] = onRunSkill
-      ? listSkills().map((skill) => ({
-          id: `${SKILL_ID_PREFIX}${skill.title}`,
+    const pool: PromptTemplate[] = onRunSkill
+      ? listAllSkills().map((skill) => ({
+          id: `${SKILL_ID_PREFIX}${skill.uid}`,
           title: skill.name,
           description: skill.description || "Your skill",
           prompt: "",
-          category: "skill",
-          icon: "lightning",
+          category: skill.builtin ? "built-in" : "skill",
+          icon: skill.builtin?.icon || "lightning",
           color: "#D9822B",
           requiresContext: false,
         }))
       : [];
-    const pool = [...skills, ...allTemplates];
     if (!filter) return pool;
 
-    return pool.filter(
-      (template) =>
-        template.title.toLowerCase().includes(filter.toLowerCase()) ||
-        template.description.toLowerCase().includes(filter.toLowerCase()) ||
-        template.category.toLowerCase().includes(filter.toLowerCase())
-    );
+    // Title prefix first, then title, then description or category matches
+    const query = filter.toLowerCase();
+    const rank = (template: PromptTemplate) => {
+      const title = template.title.toLowerCase();
+      if (title.startsWith(query)) return 0;
+      if (title.includes(query)) return 1;
+      if (
+        template.description.toLowerCase().includes(query) ||
+        template.category.toLowerCase().includes(query)
+      )
+        return 2;
+      return -1;
+    };
+    return pool
+      .map((template) => ({ template, score: rank(template) }))
+      .filter(({ score }) => score >= 0)
+      .sort((a, b) => a.score - b.score)
+      .map(({ template }) => template);
   };
 
   const calculateMenuPosition = () => {
@@ -901,8 +859,8 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
     const editorRect = (editor.view.dom as HTMLElement).getBoundingClientRect();
 
-    // Align bottom with prompt template's bottom
-    // Prompt template starts at editorRect.top - 320 and has max height of 300px
+    // Align bottom with the "/" menu bottom
+    // The "/" menu starts at editorRect.top - 320 and has max height of 300px
     // So its bottom is at editorRect.top - 320 + 300 = editorRect.top - 20
     return {
       top: editorRect.top - 20,
@@ -1143,7 +1101,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       universalSearchResults,
       selectedUniversalIndex,
       isComposing,
-      allTemplates,
     ]
   );
 
@@ -1365,58 +1322,26 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
           <div className="rr-copilot-input-actions">
             {isLoading ? (
-              <button
-                className="rr-copilot-cancel-button"
+              <Button
+                small
+                className="rr-copilot-send-btn rr-copilot-cancel"
+                icon="stop"
                 onClick={onCancel}
                 disabled={!onCancel}
-                type="button"
-                title="Cancel request"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-              >
-                <rect
-                  x="4"
-                  y="4"
-                  width="8"
-                  height="8"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  fill="currentColor"
-                />
-              </svg>
-              </button>
+                title="Stop"
+                aria-label="Stop"
+              />
             ) : (
-              <button
-                className={`rr-copilot-send-button ${
-                  canSend ? "active" : "inactive"
-                }`}
+              <Button
+                small
+                className="rr-copilot-send-btn"
+                intent={canSend ? "primary" : "none"}
+                icon="arrow-up"
                 onClick={handleSend}
                 disabled={!canSend}
-                type="button"
-                title="Send message"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M8 2L8 14M8 2L3 7M8 2L13 7"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                </svg>
-              </button>
+                title="Send (Enter)"
+                aria-label="Send message"
+              />
             )}
           </div>
         </div>
