@@ -1,9 +1,10 @@
 // src/components/MessageList.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Icon } from "@blueprintjs/core";
-import { ChatMessage } from '../types';
+import { ChatMessage, WriteProposal } from '../types';
 import { CollapsibleMessage } from './CollapsibleMessage';
 import { AgentTrace } from "./AgentTrace";
+import { ProposalCard, ProposalAction } from "./ProposalCard";
 import { UserService } from '../services/userService';
 import { getModelDisplayInfo, getProviderDisplayName } from '../utils/iconUtils';
 import { useSimpleScroll } from '../hooks/useSimpleScroll';
@@ -50,6 +51,7 @@ interface MessageListProps {
   copiedMessageIndex: number | null;
   currentModel?: string;
   currentProvider?: string;
+  onProposalAction?: (messageId: string, proposal: WriteProposal, action: ProposalAction) => void;
 }
 
 interface MessageItemProps {
@@ -57,6 +59,7 @@ interface MessageItemProps {
   index: number;
   onCopyMessage: (content: string, messageIndex: number) => void;
   copiedMessageIndex: number | null;
+  onProposalAction?: (messageId: string, proposal: WriteProposal, action: ProposalAction) => void;
 }
 
 // Note: getModelDisplayInfo is now imported from iconUtils
@@ -190,7 +193,7 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
   );
 };
 
-const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, onCopyMessage, copiedMessageIndex }) => {
+const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, onCopyMessage, copiedMessageIndex, onProposalAction }) => {
   const isUser = message.role === 'user';
   const isStreaming = message.isStreaming;
   const modelInfo = isUser ? null : getModelDisplayInfo(message.model, message.modelProvider);
@@ -346,6 +349,17 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           {isStreaming && !isUser && (
             <span className="rr-copilot-streaming-cursor"></span>
           )}
+          {!isUser && message.proposals && message.proposals.length > 0 && onProposalAction && (
+            <div className="rr-copilot-proposals">
+              {message.proposals.map((proposal) => (
+                <ProposalCard
+                  key={proposal.id}
+                  proposal={proposal}
+                  onAction={(p, action) => onProposalAction(message.id, p, action)}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Copy Button - positioned at bottom right */}
@@ -392,6 +406,8 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
     prevProps.message.content === nextProps.message.content &&
     prevProps.message.isStreaming === nextProps.message.isStreaming &&
     prevProps.message.steps === nextProps.message.steps &&
+    prevProps.message.proposals === nextProps.message.proposals &&
+    prevProps.onProposalAction === nextProps.onProposalAction &&
     prevProps.copiedMessageIndex === nextProps.copiedMessageIndex &&
     prevProps.message.id === nextProps.message.id
   );
@@ -403,7 +419,8 @@ export const MessageList: React.FC<MessageListProps> = ({
   onCopyMessage, 
   copiedMessageIndex,
   currentModel,
-  currentProvider
+  currentProvider,
+  onProposalAction
 }) => {
   const [shouldShowScrollButton, setShouldShowScrollButton] = useState(false); // Based on scroll position
   const [showScrollButton, setShowScrollButton] = useState(false); // Final visibility including mouse state
@@ -418,6 +435,7 @@ export const MessageList: React.FC<MessageListProps> = ({
     messages.map(msg => msg.content.length).join(','), // All content changes (for show more/less)
     // Graph lookups grow the trace before any answer text arrives
     messages.filter(msg => msg.isStreaming).map(msg => (msg.steps || []).map(s => s.status).join('')).join(','),
+    messages.filter(msg => msg.isStreaming).map(msg => (msg.proposals || []).length).join(','),
   ];
   
   // Use simplified scroll hook
@@ -589,6 +607,7 @@ export const MessageList: React.FC<MessageListProps> = ({
             index={index}
             onCopyMessage={onCopyMessage}
             copiedMessageIndex={copiedMessageIndex}
+            onProposalAction={onProposalAction}
           />
         ))}
 

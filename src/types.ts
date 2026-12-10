@@ -35,6 +35,46 @@ export interface AgentStep {
   summary?: string;
 }
 
+/** A block (and its children) Copilot proposes to add. */
+export interface ProposedBlock {
+  text: string;
+  children: ProposedBlock[];
+}
+
+/**
+ * A change Copilot proposes to the graph. Nothing is written until the user
+ * applies it; undo only reverts what this proposal wrote.
+ */
+export interface WriteProposal {
+  id: string;
+  kind: "add" | "update";
+  status: "pending" | "applying" | "applied" | "discarded" | "undone" | "failed";
+  /** add: where the blocks go */
+  target?: {
+    /** Page title shown on the card (and created on apply if missing). */
+    pageTitle: string;
+    /** Page uid; for daily notes this is MM-DD-YYYY. */
+    pageUid?: string;
+    /** Set when the parent is a block rather than the page itself. */
+    parentBlockUid?: string;
+    parentBlockText?: string;
+    position: "first" | "last";
+    /** True if the page did not exist when proposed. */
+    createsPage?: boolean;
+  };
+  blocks?: ProposedBlock[];
+  /** update: the block, its text when proposed, and the replacement */
+  blockUid?: string;
+  oldText?: string;
+  newText?: string;
+  /** What apply actually wrote, so undo can revert exactly that. */
+  written?: {
+    blocks: Array<{ uid: string; text: string; parentUid: string }>;
+    createdPageUid?: string;
+  };
+  error?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -44,6 +84,7 @@ export interface ChatMessage {
   modelProvider?: string; // Provider of the model (openai, anthropic, etc.)
   isStreaming?: boolean; // Whether this message is currently being streamed
   steps?: AgentStep[]; // Graph lookups made while generating this answer
+  proposals?: WriteProposal[]; // Changes to the graph the assistant proposed
   usage?: {
     promptTokens: number;
     completionTokens: number;

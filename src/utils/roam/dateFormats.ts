@@ -67,3 +67,18 @@ export function generateRoamDateFormats(isoDate: string): string[] {
     ]),
   ];
 }
+
+/**
+ * Roam's daily note title for a date, e.g. "December 10th, 2026". Uses Roam's own
+ * helper when available so custom setups stay consistent.
+ */
+export function roamDailyNoteTitle(date: Date): string {
+  try {
+    const fromRoam = (window as any).roamAlphaAPI?.util?.dateToPageTitle?.(date);
+    if (typeof fromRoam === "string" && fromRoam.trim()) return fromRoam;
+  } catch {
+    // Fall back to the standard format below
+  }
+  const day = date.getDate();
+  return `${MONTHS[date.getMonth()]} ${day}${getOrdinalSuffix(day)}, ${date.getFullYear()}`;
+}

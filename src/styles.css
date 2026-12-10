@@ -140,7 +140,7 @@
   pointer-events: auto; /* allow interaction */
   display: flex;
   flex-direction: column;
-  box-sizing: border-box; /* 保持总宽 = 100%，不会外扩或滚动条抖动 */
+  box-sizing: border-box; /* Keep total width at 100% so it never overflows or jitters the scrollbar */
 }
 
 /* In sidebar mode, allow the widget to fully fill the sidebar panel */
@@ -2999,4 +2999,226 @@ details[style*="thinking"][open] {
 .rr-copilot-setup input:focus-visible {
   outline: 2px solid #106ba3;
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Write proposals: proposed blocks use dashed bullets and Roam's highlight
+   yellow until they are written
+   --------------------------------------------------------------------------- */
+.rr-copilot-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rr-copilot-proposal {
+  padding: 10px 12px 12px;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #24292f;
+}
+
+.rr-copilot-proposal-where {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #67707a;
+}
+
+.rr-copilot-proposal-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #106ba3;
+  cursor: pointer;
+}
+
+.rr-copilot-proposal-page:hover {
+  text-decoration: underline;
+}
+
+.rr-copilot-proposal-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid #e3e6ea;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.rr-copilot-proposal .rr-copilot-proposal-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-copilot-proposal .rr-copilot-proposal-blocks .rr-copilot-proposal-blocks {
+  margin-left: 18px;
+}
+
+.rr-copilot-proposal .rr-copilot-proposal-blocks li {
+  position: relative;
+  margin: 0;
+  padding: 1px 0 1px 16px;
+  font-size: 13px;
+}
+
+.rr-copilot-proposal .rr-copilot-proposal-blocks li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border: 1.5px dashed #a88a2a;
+  border-radius: 50%;
+}
+
+.rr-copilot-proposal-text {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #fbea9c;
+  color: #4d3b00;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 0.4s ease;
+}
+
+/* Written: solid bullets, highlight fades */
+.rr-copilot-proposal.is-applied .rr-copilot-proposal-blocks li::before {
+  border-style: solid;
+  border-color: #5c6670;
+  background: #5c6670;
+}
+
+.rr-copilot-proposal.is-applied .rr-copilot-proposal-text,
+.rr-copilot-proposal.is-undone .rr-copilot-proposal-text,
+.rr-copilot-proposal.is-discarded .rr-copilot-proposal-text,
+.rr-copilot-proposal.is-failed .rr-copilot-proposal-text {
+  background: none;
+  color: inherit;
+}
+
+.rr-copilot-proposal.is-undone .rr-copilot-proposal-blocks,
+.rr-copilot-proposal.is-discarded .rr-copilot-proposal-blocks,
+.rr-copilot-proposal.is-undone .rr-copilot-proposal-diff,
+.rr-copilot-proposal.is-discarded .rr-copilot-proposal-diff {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.rr-copilot-proposal-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rr-copilot-proposal-diff del {
+  color: #8a939c;
+}
+
+.rr-copilot-proposal-edit textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #dfe3e7;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.rr-copilot-proposal-hint {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #67707a;
+}
+
+.rr-copilot-proposal-error {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #b42318;
+}
+
+.rr-copilot-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rr-copilot-proposal-btn {
+  padding: 5px 11px;
+  border: 1px solid #dfe3e7;
+  border-radius: 6px;
+  background: none;
+  color: #67707a;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rr-copilot-proposal-btn:hover:not(:disabled) {
+  color: #24292f;
+}
+
+.rr-copilot-proposal-btn.is-primary {
+  border-color: #24292f;
+  background: #24292f;
+  color: #fff;
+}
+
+.rr-copilot-proposal-btn.is-primary:hover:not(:disabled) {
+  background: #3a414a;
+  color: #fff;
+}
+
+.rr-copilot-proposal-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rr-copilot-proposal-receipt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #2e7d4f;
+}
+
+.rr-copilot-proposal-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #106ba3;
+  cursor: pointer;
+}
+
+.rr-copilot-proposal-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #67707a;
+}
+
+.rr-copilot-proposal button:focus-visible,
+.rr-copilot-proposal textarea:focus-visible {
+  outline: 2px solid #106ba3;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-copilot-proposal-text {
+    transition: none;
+  }
 }

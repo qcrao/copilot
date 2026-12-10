@@ -14,9 +14,9 @@ export function detectScriptLanguage(text: string): string | undefined {
     .replace(/https?:\/\/\S+/g, " ");
 
   const count = (re: RegExp) => (cleaned.match(re) || []).length;
-  const kana = count(/[぀-ヿ]/g);
-  const hangul = count(/[가-힯ᄀ-ᇿ]/g);
-  const han = count(/[一-鿿㐀-䶿]/g);
+  const kana = count(/[\u3040-\u30ff]/g);
+  const hangul = count(/[\uac00-\ud7af\u1100-\u11ff]/g);
+  const han = count(/[\u4e00-\u9fff\u3400-\u4dbf]/g);
   const cyrillic = count(/[Ѐ-ӿ]/g);
   const arabic = count(/[؀-ۿ]/g);
   const latin = count(/[A-Za-z]/g);

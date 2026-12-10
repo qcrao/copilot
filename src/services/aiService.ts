@@ -1,5 +1,5 @@
 // src/services/aiService.ts
-import { AgentStep, ChatMessage } from "../types";
+import { AgentStep, ChatMessage, WriteProposal } from "../types";
 import { multiProviderSettings } from "../settings";
 import { LLMUtil } from "../utils/llmUtil";
 import {
@@ -10,6 +10,7 @@ import {
 import { aiLogger } from "../utils/shared/debug";
 import { detectScriptLanguage } from "../utils/languageDetect";
 import { createGraphTools, getGraphToolsGuidance } from "./graphTools";
+import { createWriteTools, describeProposalOutcome, getWriteToolsGuidance } from "./writeTools";
 
 /**
  * Providers whose AI SDK integration supports tool calling reliably. Ollama uses
@@ -82,6 +83,7 @@ export class AIService {
     usage?: any;
     error?: string;
     step?: AgentStep;
+    proposal?: WriteProposal;
   }> {
     const model = multiProviderSettings.currentModel;
     if (!model) {
@@ -122,7 +124,7 @@ export class AIService {
         contextAnalysis,
         conversationHistory,
         userMessage
-      ) + (useGraphTools ? getGraphToolsGuidance() : "");
+      ) + (useGraphTools ? getGraphToolsGuidance() + getWriteToolsGuidance() : "");
     const finalUserMessage = userMessage;
     const messagesWithHistory = this.buildMessagesWithHistory(
       systemMessage,
@@ -162,7 +164,7 @@ export class AIService {
       } else {
         yield* LLMUtil.generateStreamResponse(config, messagesWithHistory, {
           signal,
-          tools: useGraphTools ? createGraphTools() : undefined,
+          tools: useGraphTools ? { ...createGraphTools(), ...createWriteTools() } : undefined,
         });
       }
     } catch (error: any) {
@@ -446,9 +448,11 @@ export class AIService {
 
     // Add relevant history to messages
     for (const message of relevantHistory) {
+      // Tell the model what became of its earlier proposals (applied, discarded, ...)
+      const outcomes = (message.proposals || []).map(describeProposalOutcome);
       messages.push({
         role: message.role,
-        content: message.content,
+        content: outcomes.length ? `${message.content}\n\n${outcomes.join("\n")}` : message.content,
       });
     }
 

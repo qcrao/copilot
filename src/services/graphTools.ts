@@ -54,6 +54,14 @@ function pull(selector: any[], eid: any): PullEntity | null {
   return roamPull(selector, eid);
 }
 
+/** Pages where Copilot stores its own conversations; never treat them as notes. */
+export function isCopilotStoragePage(title: unknown): boolean {
+  return (
+    typeof title === "string" &&
+    (title === "Roam Copilot Conversations" || title.startsWith("Roam Copilot Data/"))
+  );
+}
+
 function clip(text: string, max: number): string {
   const clean = (text || "").replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
@@ -144,9 +152,11 @@ export async function searchGraph(input: { query: string; limit?: number }): Pro
   ]);
 
   const blocks = blockRows
-    .filter((r) => Array.isArray(r) && r.length >= 4)
+    .filter((r) => Array.isArray(r) && r.length >= 4 && !isCopilotStoragePage(r[2]))
     .sort((a, b) => (b[3] || 0) - (a[3] || 0));
-  const pages = pageRows.filter((r) => Array.isArray(r) && r.length >= 2).slice(0, 10);
+  const pages = pageRows
+    .filter((r) => Array.isArray(r) && r.length >= 2 && !isCopilotStoragePage(r[0]))
+    .slice(0, 10);
 
   const lines: string[] = [];
   if (pages.length) {
@@ -169,7 +179,7 @@ export async function searchGraph(input: { query: string; limit?: number }): Pro
   };
 }
 
-async function findPageUid(title: string): Promise<string | null> {
+export async function findPageUid(title: string): Promise<string | null> {
   const rows = await runQuery(
     `[:find ?uid :in $ ?title :where [?p :node/title ?title] [?p :block/uid ?uid]]`,
     title
@@ -212,7 +222,7 @@ export async function getBacklinks(input: { title: string; limit?: number }): Pr
     title
   );
   const sorted = rows
-    .filter((r) => Array.isArray(r) && r.length >= 4)
+    .filter((r) => Array.isArray(r) && r.length >= 4 && !isCopilotStoragePage(r[2]))
     .sort((a, b) => (b[3] || 0) - (a[3] || 0));
   if (sorted.length === 0) {
     return { summary: "no backlinks", text: `Nothing links to [[${title}]].` };

@@ -508,7 +508,7 @@ export function initPanelConfig(extensionAPI: any) {
         id: "copilot-graph-tools",
         name: "Search Your Graph",
         description:
-          "Let the model search pages, backlinks and daily notes across your graph when the visible context isn't enough. Works with OpenAI, Anthropic, Gemini, DeepSeek and xAI.",
+          "Let the model search pages, backlinks and daily notes across your graph, and propose blocks to add or edit (written only when you click Apply). Works with OpenAI, Anthropic, Gemini, DeepSeek and xAI.",
         action: {
           type: "switch",
           value: multiProviderSettings.graphTools !== false,

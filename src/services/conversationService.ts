@@ -308,6 +308,14 @@ export class ConversationService {
               model: messageData.model,           // Include model information
               modelProvider: messageData.modelProvider,  // Include model provider information
               steps: Array.isArray(messageData.steps) ? messageData.steps : undefined,
+              // A save can land mid-apply. Don't offer it again (that could write twice).
+              proposals: Array.isArray(messageData.proposals)
+                ? messageData.proposals.map((p: any) =>
+                    p?.status === "applying"
+                      ? { ...p, status: "failed", error: "Interrupted while applying. Check the page before trying again." }
+                      : p
+                  )
+                : undefined,
             });
           }
         } catch (error) {

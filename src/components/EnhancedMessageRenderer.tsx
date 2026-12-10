@@ -693,8 +693,8 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
   const preprocessContent = (text: string): string => {
     let processedText = text
       .replace(/<think>([\s\S]*?)<\/think>/gi, '') // Remove think blocks entirely
-      .replace(/^([^：:\n]+?)：\s*$/gm, '$1') // Remove trailing colons from lines that look like titles
-      .replace(/^([^：:\n]+?):\s*$/gm, '$1') // Handle both Chinese and English colons
+      .replace(/^([^\uff1a:\n]+?)\uff1a\s*$/gm, '$1') // Remove trailing colons from lines that look like titles
+      .replace(/^([^\uff1a:\n]+?):\s*$/gm, '$1') // Handle both Chinese and English colons
       .replace(/\n{3,}/g, '\n\n') // Replace 3+ consecutive newlines with just 2
       .replace(/^\s*\n/gm, '\n') // Remove lines that only contain whitespace
       .replace(/\n\s*\n\s*\n/g, '\n\n') // Collapse multiple empty lines to single empty line
@@ -756,7 +756,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             isStreaming
           }],
           remarkGfm,
-          // Let **bold** work next to CJK punctuation, e.g. 进入**“暂停”**状态
+          // Let **bold** work next to CJK punctuation (e.g. bold text wrapped in CJK quotes)
           remarkCjkFriendly
         ]}
         rehypePlugins={[

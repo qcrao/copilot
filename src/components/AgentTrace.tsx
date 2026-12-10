@@ -66,6 +66,17 @@ function describe(step: AgentStep): React.ReactNode {
     }
     case "read_block":
       return <span className="rr-copilot-trace-verb">Read a block</span>;
+    case "propose_add_blocks": {
+      const location = str(input.location);
+      return (
+        <>
+          <span className="rr-copilot-trace-verb">Drafted blocks for</span>{" "}
+          {!location || location.toLowerCase() === "today" ? "today's note" : location}
+        </>
+      );
+    }
+    case "propose_update_block":
+      return <span className="rr-copilot-trace-verb">Drafted an edit to a block</span>;
     default:
       return <span className="rr-copilot-trace-verb">{step.tool}</span>;
   }
@@ -77,10 +88,13 @@ export const AgentTrace: React.FC<AgentTraceProps> = ({ steps, isStreaming }) =>
 
   const open = userOpen ?? !!isStreaming;
   const working = !!isStreaming && steps.some((s) => s.status === "running");
-  const count = steps.length;
+  // Drafting a proposal isn't "looking through" the graph
+  const count = steps.filter((s) => !s.tool.startsWith("propose_")).length;
   const label = working
     ? "Looking through your graph…"
-    : `Looked through ${count} ${count === 1 ? "place" : "places"} in your graph`;
+    : count === 0
+      ? "Drafted a change for your graph"
+      : `Looked through ${count} ${count === 1 ? "place" : "places"} in your graph`;
 
   return (
     <div className="rr-copilot-trace">

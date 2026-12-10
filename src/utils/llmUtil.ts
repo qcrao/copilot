@@ -5,7 +5,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { ModelMessage, streamText, LanguageModel, ToolSet, isStepCount } from "ai";
 import { multiProviderSettings, normalizeLocalHttpBaseUrl } from "../settings";
-import { AI_PROVIDERS, AIProvider, AgentStep, inferProviderFromModel } from "../types";
+import { AI_PROVIDERS, AIProvider, AgentStep, WriteProposal, inferProviderFromModel } from "../types";
 
 interface LLMConfig {
   provider: string;
@@ -32,6 +32,8 @@ export interface LLMStreamChunk {
   error?: string;
   /** Present when a tool call starts or finishes. */
   step?: AgentStep;
+  /** Present when a tool proposed a change to the graph. */
+  proposal?: WriteProposal;
 }
 
 export interface StreamOptions {
@@ -275,6 +277,9 @@ export class LLMUtil {
                 summary: typeof res.output?.summary === "string" ? res.output.summary : undefined,
               },
             };
+            if (res.output?.proposal && typeof res.output.proposal === "object") {
+              yield { text: "", isComplete: false, proposal: res.output.proposal as WriteProposal };
+            }
             break;
           }
           case "tool-error": {

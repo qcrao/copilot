@@ -15,7 +15,8 @@ import { ContextManager } from "../services/contextManager";
 import type { ContextItem } from "../services/contextManager";
 import { composeUnifiedContext } from "../services/contextComposer";
 import { multiProviderSettings } from "../settings";
-import { AI_PROVIDERS, AgentStep, inferProviderFromModel } from "../types";
+import { AI_PROVIDERS, AgentStep, WriteProposal, inferProviderFromModel } from "../types";
+import { applyProposal, undoProposal } from "../services/writeTools";
 import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
@@ -1159,6 +1160,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
           isComplete: boolean;
           usage?: any;
           step?: AgentStep;
+          proposal?: WriteProposal;
         }>;
 
         try {
@@ -1236,6 +1238,17 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                 };
               });
               break;
+            } else if (chunk.proposal) {
+              // The model proposed a change to the graph: show it as a card
+              const proposal = chunk.proposal;
+              setState((prev) => ({
+                ...prev,
+                messages: prev.messages.map((msg) => {
+                  if (msg.id !== streamingMessageId) return msg;
+                  const proposals = (msg.proposals || []).filter((p) => p.id !== proposal.id);
+                  return { ...msg, proposals: [...proposals, proposal] };
+                }),
+              }));
             } else if (chunk.step) {
               // A graph lookup started or finished: upsert it into the trace
               const step = chunk.step;
@@ -1439,6 +1452,64 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     // We could add additional logic here if needed
   };
 
+  // Proposal cards: apply / undo / discard. Only these user actions write to the graph.
+  const proposalsInFlightRef = useRef<Set<string>>(new Set());
+  const saveConversationRef = useRef<(messages: ChatMessage[]) => void>(() => {});
+
+  const setProposal = useCallback(
+    (messageId: string, proposal: WriteProposal, persist: boolean) => {
+      setState((prev) => {
+        const messages = prev.messages.map((msg) =>
+          msg.id === messageId
+            ? {
+                ...msg,
+                proposals: (msg.proposals || []).map((p) => (p.id === proposal.id ? proposal : p)),
+              }
+            : msg
+        );
+        if (persist) requestAnimationFrame(() => saveConversationRef.current(messages));
+        return { ...prev, messages };
+      });
+    },
+    []
+  );
+
+  const handleProposalAction = useCallback(
+    async (messageId: string, proposal: WriteProposal, action: "apply" | "undo" | "discard") => {
+      const inFlight = proposalsInFlightRef.current;
+      if (inFlight.has(proposal.id)) return; // ignore double clicks
+      if (action === "discard") {
+        setProposal(messageId, { ...proposal, status: "discarded", error: undefined }, true);
+        return;
+      }
+      inFlight.add(proposal.id);
+      try {
+        if (action === "apply") {
+          setProposal(messageId, { ...proposal, status: "applying", error: undefined }, false);
+          const result = await applyProposal({ ...proposal, status: "pending" });
+          setProposal(messageId, result, true);
+        } else {
+          const result = await undoProposal(proposal);
+          setProposal(messageId, result, true);
+        }
+      } catch (error: any) {
+        console.error("Proposal action failed:", error);
+        setProposal(
+          messageId,
+          {
+            ...proposal,
+            status: action === "apply" ? "failed" : proposal.status,
+            error: error?.message || String(error),
+          },
+          true
+        );
+      } finally {
+        inFlight.delete(proposal.id);
+      }
+    },
+    [setProposal]
+  );
+
   const handleCopyMessage = async (content: string, messageIndex: number) => {
     try {
       await navigator.clipboard.writeText(content);
@@ -1545,6 +1616,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     },
     [currentConversationId, isUnmounting]
   );
+  saveConversationRef.current = saveConversationDebounced;
 
   const handleConversationSelect = async (conversationId: string) => {
     if (state.isLoading) return;
@@ -2400,6 +2472,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             ) : (
               <>
                 <MessageList
+                  onProposalAction={handleProposalAction}
                   messages={state.messages}
                   isLoading={state.isLoading}
                   onCopyMessage={handleCopyMessage}
