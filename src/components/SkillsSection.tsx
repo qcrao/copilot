@@ -6,12 +6,15 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Icon } from "@blueprintjs/core";
 import { PromptTemplate } from "../types";
 import { PromptCard } from "./PromptCard";
-import { Skill, createSkill, listSkills } from "../services/skills";
+import { Skill, createSkill, listSkills, moveCustomTemplatesToSkills } from "../services/skills";
+import { UserTemplateService } from "../services/userTemplateService";
 import { MEMORY_PAGE, memoryEnabled, readMemory } from "../services/memory";
 import { openPage } from "../services/copilotPages";
 
 interface SkillsSectionProps {
   onRunSkill: (skill: Skill) => void;
+  /** Called after templates were moved, so the template grid can reload */
+  onTemplatesChanged?: () => void;
 }
 
 const asCard = (skill: Skill): PromptTemplate => ({
@@ -25,14 +28,33 @@ const asCard = (skill: Skill): PromptTemplate => ({
   requiresContext: false,
 });
 
-export const SkillsSection: React.FC<SkillsSectionProps> = ({ onRunSkill }) => {
+export const SkillsSection: React.FC<SkillsSectionProps> = ({ onRunSkill, onTemplatesChanged }) => {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [memoryCount, setMemoryCount] = useState(0);
+  const [customTemplateCount, setCustomTemplateCount] = useState(0);
+  const [isMoving, setIsMoving] = useState(false);
 
   const refresh = useCallback(() => {
     setSkills(listSkills());
     setMemoryCount(memoryEnabled() ? readMemory().count : 0);
+    UserTemplateService.getVisibleCustomTemplates()
+      .then((templates) => setCustomTemplateCount(templates.length))
+      .catch(() => setCustomTemplateCount(0));
   }, []);
+
+  const handleMoveTemplates = async () => {
+    setIsMoving(true);
+    try {
+      await moveCustomTemplatesToSkills();
+      setCustomTemplateCount(0);
+      refresh();
+      onTemplatesChanged?.();
+    } catch (error) {
+      console.error("Could not move templates to skills:", error);
+    } finally {
+      setIsMoving(false);
+    }
+  };
 
   useEffect(() => {
     refresh();
@@ -78,6 +100,19 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({ onRunSkill }) => {
           A skill is a page under <code>Copilot/Skills/</code> whose outline tells Copilot what to do, such as a
           weekly review. Write it once, run it from here or with <code>/</code> in the input.
         </p>
+      )}
+
+      {customTemplateCount > 0 && (
+        <div className="rr-copilot-skills-migrate">
+          <span>
+            {customTemplateCount === 1
+              ? "You have 1 custom template. Turn it into a skill page you can edit in Roam? The template is hidden, not deleted."
+              : `You have ${customTemplateCount} custom templates. Turn them into skill pages you can edit in Roam? The templates are hidden, not deleted.`}
+          </span>
+          <button type="button" onClick={handleMoveTemplates} disabled={isMoving}>
+            {isMoving ? "Moving…" : "Move to skills"}
+          </button>
+        </div>
       )}
 
       {memoryEnabled() && (

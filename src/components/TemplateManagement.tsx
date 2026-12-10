@@ -6,6 +6,7 @@ import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { TemplateSettingsService } from "../services/templateSettingsService";
 import { UserTemplateService } from "../services/userTemplateService";
 import { TemplateForm } from "./TemplateForm";
+import { createSkillFromTemplate, moveCustomTemplatesToSkills } from "../services/skills";
 
 interface TemplateManagementProps {
   isOpen: boolean;
@@ -133,6 +134,38 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
     setEditingTemplate(undefined);
   };
 
+  // Skills replace templates: copy one into an editable skill page and open it
+  const handleCopyToSkill = async (template: PromptTemplate) => {
+    try {
+      await createSkillFromTemplate(template, { open: true });
+      onSettingsChanged();
+      onClose();
+    } catch (error) {
+      console.error("Failed to copy template to a skill:", error);
+    }
+  };
+
+  const visibleCustomCount = customTemplates.filter((t) => !hiddenCustomTemplates.includes(t.id)).length;
+
+  const handleMoveCustomToSkills = async () => {
+    if (
+      !confirm(
+        `Create ${visibleCustomCount} skill page(s) under Copilot/Skills/ from your custom templates? ` +
+          "The templates are hidden afterwards, not deleted."
+      )
+    ) {
+      return;
+    }
+    try {
+      await moveCustomTemplatesToSkills();
+      const userSettings = await UserTemplateService.getSettings();
+      setHiddenCustomTemplates(userSettings.hiddenCustomTemplates);
+      onSettingsChanged();
+    } catch (error) {
+      console.error("Failed to move templates to skills:", error);
+    }
+  };
+
   const handleReset = async () => {
     try {
       await TemplateSettingsService.resetToDefaults();
@@ -188,6 +221,10 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
           <p style={{ marginBottom: "10px", color: "var(--rc-text-muted, #5c7080)" }}>
             Manage your prompt templates. Hide/show templates or create your own custom ones.
           </p>
+          <p style={{ marginBottom: "10px", fontSize: "12px", color: "var(--rc-text-muted, #5c7080)" }}>
+            Skills are the editable successor of templates: pages under Copilot/Skills/ you can change in Roam.
+            Use the lightning button to copy any template into a skill.
+          </p>
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "20px" }}>
             <Button
               icon="plus"
@@ -203,6 +240,11 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
             >
               Reset Official Templates
             </Button>
+            {visibleCustomCount > 0 && (
+              <Button icon="lightning" outlined onClick={handleMoveCustomToSkills}>
+                Move custom templates to Skills
+              </Button>
+            )}
           </div>
         </div>
 
@@ -283,6 +325,13 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                       </div>
                       
                       <div style={{ display: "flex", gap: "4px", marginLeft: "12px" }}>
+                        <Button
+                          minimal
+                          small
+                          icon="lightning"
+                          onClick={() => handleCopyToSkill(template)}
+                          title="Copy to Skills"
+                        />
                         <Button
                           minimal
                           small
@@ -367,11 +416,19 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                       <Button
                         minimal
                         small
+                        icon="lightning"
+                        onClick={() => handleCopyToSkill(template)}
+                        title="Copy to Skills"
+                        style={{ marginLeft: "12px" }}
+                      />
+                      <Button
+                        minimal
+                        small
                         icon={isHidden ? "eye-off" : "eye-open"}
                         intent={isHidden ? "none" : "primary"}
                         onClick={() => handleToggleTemplate(template.id, false)}
                         style={{
-                          marginLeft: "12px",
+                          marginLeft: "4px",
                           opacity: isHidden ? 0.6 : 1
                         }}
                         title={isHidden ? "Show template" : "Hide template"}

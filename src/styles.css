@@ -3238,6 +3238,36 @@ details[style*="thinking"][open] {
   }
 }
 
+.rr-copilot-skills-migrate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--rc-bg-subtle, #f5f8fa);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rc-text-muted, #5c7080);
+}
+
+.rr-copilot-skills-migrate button {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--rc-border-strong, #c5cbd3);
+  border-radius: 4px;
+  background: var(--rc-bg, #fff);
+  font: inherit;
+  color: var(--rc-text, #393a3d);
+  cursor: pointer;
+}
+
+/* Block refs inside proposal previews, styled like Roam's rendered refs */
+.rr-copilot-proposal-ref {
+  border-bottom: 1px solid var(--rc-border-strong, #b6c0c8);
+  cursor: help;
+}
+
 /* Skills and memory above the prompt templates */
 .rr-copilot-skills {
   margin-bottom: 32px;

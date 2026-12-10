@@ -1,6 +1,7 @@
 // src/components/ProposalCard.tsx
 // A change Copilot wants to make to the graph. Shows exactly what will be
-// written (raw text, nothing rendered or clipped) and writes only on Apply.
+// written (Roam syntax kept, nothing clipped; block refs shown the way Roam
+// will render them, with the raw ((uid)) on hover) and writes only on Apply.
 import React, { useState } from "react";
 import { ProposedBlock, WriteProposal } from "../types";
 import { countBlocks, outlineToText, parseOutline } from "../services/writeTools";
@@ -21,11 +22,36 @@ function openPage(title: string) {
   }
 }
 
+const BLOCK_REF = /\(\(([^()\s]+)\)\)/g;
+
+/** Text with each ((uid)) shown as the referenced block's text, as Roam renders it. */
+const WithRefs: React.FC<{ text: string }> = ({ text }) => {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(BLOCK_REF)) {
+    const index = match.index ?? 0;
+    const refText = getBlockText(match[1]);
+    if (refText === null) continue; // Unknown uid: leave the raw text visible
+    parts.push(text.slice(last, index));
+    parts.push(
+      <span key={index} className="rr-copilot-proposal-ref" title={match[0]}>
+        {refText.length > 60 ? `${refText.slice(0, 59)}…` : refText}
+      </span>
+    );
+    last = index + match[0].length;
+  }
+  if (!parts.length) return <>{text}</>;
+  parts.push(text.slice(last));
+  return <>{parts}</>;
+};
+
 const GhostBlocks: React.FC<{ blocks: ProposedBlock[] }> = ({ blocks }) => (
   <ul className="rr-copilot-proposal-blocks">
     {blocks.map((block, i) => (
       <li key={i}>
-        <span className="rr-copilot-proposal-text">{block.text}</span>
+        <span className="rr-copilot-proposal-text">
+          <WithRefs text={block.text} />
+        </span>
         {block.children.length > 0 && <GhostBlocks blocks={block.children} />}
       </li>
     ))}
@@ -135,7 +161,9 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: original, 
       ) : (
         <div className="rr-copilot-proposal-diff">
           <del>{proposal.oldText}</del>
-          <span className="rr-copilot-proposal-text">{proposal.newText}</span>
+          <span className="rr-copilot-proposal-text">
+            <WithRefs text={proposal.newText || ""} />
+          </span>
         </div>
       )}
 

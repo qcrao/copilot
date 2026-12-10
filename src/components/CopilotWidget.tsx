@@ -877,6 +877,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       addMessage({
         role: "user",
         content: customPrompt ? customPrompt : userMessage,
+        // Block actions and skills show a label; keep the full request for follow-ups
+        ...(options?.display ? { promptContent: actualUserMessage } : {}),
       });
 
       setState((prev) => ({ ...prev, isLoading: true }));

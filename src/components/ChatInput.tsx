@@ -131,6 +131,9 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
 
   // Create refs for functions that need to be called from TipTap handleKeyDown
   const handlePromptSelectRef = useRef<(template: PromptTemplate) => void>();
+  // The keydown listener is memoized; these refs make it call the latest send
+  // and prompt handlers, so a message never goes out with a stale history.
+  const handleSendRef = useRef<() => void>(() => {});
   const closePromptMenuRef = useRef<() => void>();
 
   // TipTap editor
@@ -1115,7 +1118,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
           case "Enter":
             event.preventDefault();
             if (filteredPrompts[selectedPromptIndex]) {
-              handlePromptSelect(filteredPrompts[selectedPromptIndex]);
+              handlePromptSelectRef.current?.(filteredPrompts[selectedPromptIndex]);
             }
             return;
           case "Escape":
@@ -1128,7 +1131,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       // Handle send message
       if (event.key === "Enter" && !event.shiftKey && !isComposing) {
         event.preventDefault();
-        handleSend();
+        handleSendRef.current();
       }
     },
     [
@@ -1214,6 +1217,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       setEditorContentVersion((prev) => prev + 1);
     }
   };
+  handleSendRef.current = handleSend;
 
   // Handle model change
   const handleModelChange = (newModel: string, newProvider?: string) => {

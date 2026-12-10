@@ -80,6 +80,9 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** What the model saw for this turn when it differs from the shown content
+   * (block actions and skills show a short label). Kept for follow-ups. */
+  promptContent?: string;
   timestamp: Date;
   model?: string; // AI model used for this message
   modelProvider?: string; // Provider of the model (openai, anthropic, etc.)

@@ -185,7 +185,9 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
         />
       </div>
 
-      {onRunSkill && <SkillsSection onRunSkill={onRunSkill} />}
+      {onRunSkill && (
+        <SkillsSection onRunSkill={onRunSkill} onTemplatesChanged={handleManagementSettingsChanged} />
+      )}
 
       {/* Show message if no templates are visible */}
       {Object.keys(visibleGroupedTemplates).length === 0 && !dismissedEmptyMessage && (

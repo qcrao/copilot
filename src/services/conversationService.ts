@@ -304,6 +304,8 @@ export class ConversationService {
               id: messageData.id,
               role: messageData.role,
               content: messageData.content,
+              // Full request behind a skill / block action label, for follow-ups
+              promptContent: typeof messageData.promptContent === "string" ? messageData.promptContent : undefined,
               timestamp: new Date(messageData.timestamp),
               model: messageData.model,           // Include model information
               modelProvider: messageData.modelProvider,  // Include model provider information

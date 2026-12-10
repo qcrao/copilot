@@ -452,7 +452,7 @@ export class AIService {
 
     for (let i = recentHistory.length - 1; i >= 0; i--) {
       const message = recentHistory[i];
-      const messageTokens = this.estimateTokens(message.content);
+      const messageTokens = this.estimateTokens(message.promptContent || message.content);
 
       if (usedTokens + messageTokens > availableTokens) {
         break; // Stop if adding this message would exceed token limit
@@ -466,9 +466,10 @@ export class AIService {
     for (const message of relevantHistory) {
       // Tell the model what became of its earlier proposals (applied, discarded, ...)
       const outcomes = (message.proposals || []).map(describeProposalOutcome);
+      const content = message.promptContent || message.content;
       messages.push({
         role: message.role,
-        content: outcomes.length ? `${message.content}\n\n${outcomes.join("\n")}` : message.content,
+        content: outcomes.length ? `${content}\n\n${outcomes.join("\n")}` : content,
       });
     }
 
