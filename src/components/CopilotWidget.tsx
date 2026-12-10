@@ -27,6 +27,14 @@ import { MessageList } from "./MessageList";
 import { PromptBuilder } from "../utils/promptBuilder";
 import { measureAsync } from "../utils/performance";
 import { UI_CONSTANTS } from "../utils/shared/constants";
+import {
+  FLOATING_MIN,
+  FloatingGeometry,
+  clampGeometry,
+  loadGeometry,
+  saveGeometry,
+  toggleLayout,
+} from "../utils/layout";
 
 const VERBOSE_COPILOT_LOGS = false;
 const copilotDebugLog = (...args: unknown[]) => {
@@ -141,17 +149,23 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     prompt: string;
   } | null>(null);
   const [templateSettingsVersion, setTemplateSettingsVersion] = useState(0);
+  // Floating window geometry, restored from the last session on this device
+  const [initialGeometry] = useState(loadGeometry);
   const [windowPosition, setWindowPosition] = useState<{
     top: number;
     left: number;
-  } | null>(null);
+  } | null>(() => ({ top: initialGeometry.top, left: initialGeometry.left }));
   const [windowSize, setWindowSize] = useState<{
     width: number;
     height: number;
-  }>({
-    width: Math.min(window.innerWidth * 0.5, 1200),
-    height: Math.min(window.innerHeight * 0.8, 1000),
-  });
+  }>(() => ({ width: initialGeometry.width, height: initialGeometry.height }));
+  const geometryRef = useRef<FloatingGeometry>(initialGeometry);
+  geometryRef.current = {
+    top: windowPosition?.top ?? initialGeometry.top,
+    left: windowPosition?.left ?? initialGeometry.left,
+    width: windowSize.width,
+    height: windowSize.height,
+  };
   const [isResizing, setIsResizing] = useState(false);
   const [resizeHandle, setResizeHandle] = useState<string | null>(null);
   const [startMousePos, setStartMousePos] = useState<{ x: number; y: number }>({
@@ -201,12 +215,20 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       }
       return prev;
     });
+  }, [isOpen, isUnmounting]);
 
-    // Calculate window position when opening (center of screen)
-    if (isOpen && !windowPosition) {
-      setWindowPosition(calculateCenterPosition());
-    }
-  }, [isOpen, windowPosition, windowSize, isUnmounting]);
+  // Keep the floating window on screen when the browser window shrinks
+  useEffect(() => {
+    if (isSidebar) return;
+    const onResize = () => {
+      const g = clampGeometry(geometryRef.current);
+      setWindowPosition({ top: g.top, left: g.left });
+      setWindowSize({ width: g.width, height: g.height });
+    };
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [isSidebar]);
 
   const updatePageContext = useCallback(
     async (forceUpdate: boolean = false) => {
@@ -1464,8 +1486,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   const isLoadingRef = useRef(state.isLoading);
   isLoadingRef.current = state.isLoading;
 
-  // Opening the sidebar from a minimized state remounts this component; the
-  // minimized instance must leave the request for the one that replaces it
+  // A request queued while minimized waits until the widget is expanded
+  // (picked up by the isOpen effect below)
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
 
@@ -1488,8 +1510,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   }, [consumePendingRun]);
 
   useEffect(() => {
-    if (!state.isLoading) consumePendingRun();
-  }, [state.isLoading, consumePendingRun]);
+    if (!state.isLoading && isOpen) consumePendingRun();
+  }, [state.isLoading, isOpen, consumePendingRun]);
 
   // Proposal cards: apply / undo / discard. Only these user actions write to the graph.
   const proposalsInFlightRef = useRef<Set<string>>(new Set());
@@ -1802,24 +1824,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     [showConversationList, showTemplates, onToggle, isResizing, isDragging]
   );
 
-  const calculateCenterPosition = () => {
-    // Position window so its bottom-right corner aligns with icon center
-    const iconMargin = 20;
-    const iconSize = 60;
-    const iconCenterX = window.innerWidth - iconMargin - iconSize / 2;
-    const iconCenterY = window.innerHeight - iconMargin - iconSize / 2;
-
-    // Calculate window position
-    const left = iconCenterX - windowSize.width;
-    const top = iconCenterY - windowSize.height;
-
-    // Ensure window doesn't go off-screen (but prioritize icon alignment)
-    const finalLeft = Math.max(20, left);
-    const finalTop = Math.max(20, top);
-
-    return { top: finalTop, left: finalLeft };
-  };
-
   const handlePromptSelect = async (prompt: string) => {
     copilotDebugLog("📝 Template selected:", prompt.substring(0, 100) + "...");
 
@@ -1970,8 +1974,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       const deltaY = e.clientY - startMousePos.y;
 
       // Apply constraints
-      const minWidth = 400;
-      const minHeight = 500;
+      const minWidth = FLOATING_MIN.width;
+      const minHeight = FLOATING_MIN.height;
       const maxWidth = window.innerWidth - 40;
       const maxHeight = window.innerHeight - 40;
 
@@ -2054,29 +2058,10 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
           break;
       }
 
-      // Ensure window stays within screen bounds with improved logic
-      // Calculate safe boundaries
-      const minLeft = 20;
-      const minTop = 0; // Allow touching the top edge
-      const maxLeft = Math.max(minLeft, window.innerWidth - newWidth - 20);
-      const maxTop = Math.max(minTop, window.innerHeight - newHeight - 40); // Leave more space at bottom
-
-      // Apply boundary constraints more carefully
-      // Only constrain if the new position is significantly out of bounds
-      if (newLeft < minLeft) {
-        newLeft = minLeft;
-      } else if (newLeft > maxLeft) {
-        newLeft = maxLeft;
-      }
-
-      if (newTop < minTop) {
-        newTop = minTop;
-      } else if (newTop > maxTop) {
-        newTop = maxTop;
-      }
-
-      setWindowSize({ width: newWidth, height: newHeight });
-      setWindowPosition({ top: newTop, left: newLeft });
+      // Keep the window on screen, with the same margins as dragging
+      const g = clampGeometry({ top: newTop, left: newLeft, width: newWidth, height: newHeight });
+      setWindowSize({ width: g.width, height: g.height });
+      setWindowPosition({ top: g.top, left: g.left });
     },
     [
       isResizing,
@@ -2093,6 +2078,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   const handleResizeEnd = useCallback(() => {
     setIsResizing(false);
     setResizeHandle(null);
+    saveGeometry(clampGeometry(geometryRef.current));
     document.body.style.cursor = "";
     document.body.style.userSelect = "";
   }, []);
@@ -2143,7 +2129,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
       left: windowPosition?.left || 0,
     });
 
-    document.body.style.cursor = "move";
+    document.body.style.cursor = "grabbing";
     document.body.style.userSelect = "none";
   };
 
@@ -2181,6 +2167,10 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
   const handleDragEnd = useCallback(() => {
     setIsDragging(false);
+    // Dragging may leave the window partly off screen; settle it back inside
+    const g = clampGeometry(geometryRef.current);
+    setWindowPosition({ top: g.top, left: g.left });
+    saveGeometry(g);
     document.body.style.cursor = "";
     document.body.style.userSelect = "";
   }, []);
@@ -2303,7 +2293,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
   return (
     <div
-      className="roam-copilot-expanded"
+      className={isSidebar ? "roam-copilot-expanded" : "roam-copilot-expanded is-floating"}
       style={
         isSidebar
           ? {
@@ -2389,7 +2379,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
             justifyContent: "space-between",
             alignItems: "center",
             width: "100%",
-            cursor: isDragging ? "move" : "default",
+            cursor: isSidebar ? "default" : isDragging ? "grabbing" : "grab",
           }}
           onMouseDown={isSidebar ? undefined : handleDragStart}
         >
@@ -2437,17 +2427,26 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
               </span>
             )}
           </div>
-          <Button
-            minimal
-            small
-            icon="minimize"
-            onClick={handleMinimize}
-            title="Minimize Copilot"
-            style={{
-              transition: "all 0.2s ease",
-              borderRadius: "4px",
-            }}
-          />
+          <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
+            <Button
+              minimal
+              small
+              icon={isSidebar ? "application" : "column-layout"}
+              onClick={toggleLayout}
+              title={isSidebar ? "Pop out as a floating window" : "Dock to the sidebar"}
+            />
+            <Button
+              minimal
+              small
+              icon="minimize"
+              onClick={handleMinimize}
+              title="Minimize Copilot"
+              style={{
+                transition: "all 0.2s ease",
+                borderRadius: "4px",
+              }}
+            />
+          </div>
         </div>
 
         <div

@@ -7,9 +7,11 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { loadInitialSettings, initPanelConfig } from "./settings";
 import { loadRoamExtensionCommands, loadBlockActionCommands } from "./commands";
 import { watchRoamTheme } from "./utils/theme";
+import { getLayout, initLayout, onLayoutChange, toggleLayout } from "./utils/layout";
 
 let removeBlockActionCommands: (() => void) | null = null;
 let stopThemeWatch: (() => void) | null = null;
+let stopLayoutWatch: (() => void) | null = null;
 import "./styles.css";
 
 // Sidebar width management  
@@ -63,28 +65,13 @@ const renderCopilot = () => {
     return;
   }
 
-  // If minimized, render just the widget without sidebar wrapper
-  if (!copilotState.isOpen) {
-    // Reset body margin when minimized to show icon in correct position
-    document.body.style.marginRight = "";
-    copilotState.root.render(
-      <ErrorBoundary>
-        <CopilotWidget
-          isOpen={copilotState.isOpen}
-          onToggle={toggleMinimize}
-          onClose={closeCopilot}
-          embedMode="sidebar"
-        />
-      </ErrorBoundary>
-    );
-    return;
-  }
-
-  // Render as right-side sidebar when expanded
+  // One tree for docked, floating and minimized, so switching between them
+  // keeps the widget mounted and the conversation intact.
+  const layout = getLayout();
   copilotState.root.render(
     <ErrorBoundary>
-      <CopilotSidebar 
-        isVisible={copilotState.isVisible}
+      <CopilotSidebar
+        docked={copilotState.isOpen && layout === "sidebar"}
         width={copilotState.sidebarWidth}
         onWidthChange={onSidebarWidthChange}
       >
@@ -92,7 +79,7 @@ const renderCopilot = () => {
           isOpen={copilotState.isOpen}
           onToggle={toggleMinimize}
           onClose={closeCopilot}
-          embedMode="sidebar"
+          embedMode={layout === "sidebar" ? "sidebar" : "overlay"}
         />
       </CopilotSidebar>
     </ErrorBoundary>
@@ -139,6 +126,7 @@ const onload = async ({ extensionAPI }: { extensionAPI: any }) => {
   try {
     // Load settings
     loadInitialSettings(extensionAPI);
+    initLayout(extensionAPI);
 
     // Initialize panel config
     await extensionAPI.settings.panel.create(initPanelConfig(extensionAPI));
@@ -148,7 +136,12 @@ const onload = async ({ extensionAPI }: { extensionAPI: any }) => {
       extensionAPI,
       toggleCopilot,
       openCopilot,
-      closeCopilot
+      closeCopilot,
+      () => {
+        copilotState.isVisible = true;
+        copilotState.isOpen = true;
+        toggleLayout();
+      }
     );
 
     removeBlockActionCommands = loadBlockActionCommands(extensionAPI, openCopilot);
@@ -156,6 +149,7 @@ const onload = async ({ extensionAPI }: { extensionAPI: any }) => {
     // Create copilot container and render
     createCopilotContainer();
     stopThemeWatch = watchRoamTheme(() => copilotState.container);
+    stopLayoutWatch = onLayoutChange(() => renderCopilot());
     renderCopilot();
 
     console.log("Roam Copilot loaded successfully!");
@@ -169,6 +163,8 @@ const onunload = () => {
   removeBlockActionCommands = null;
   stopThemeWatch?.();
   stopThemeWatch = null;
+  stopLayoutWatch?.();
+  stopLayoutWatch = null;
 
   // Clean up
   if (copilotState.root) {

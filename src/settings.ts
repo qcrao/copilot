@@ -2,6 +2,7 @@
 import React from "react";
 import { MultiProviderSettings, AI_PROVIDERS, AIProvider } from "./types";
 import { DEFAULT_MAX_COMPLETION_TOKENS } from "./utils/tokenLimits";
+import { LAYOUT_LABELS, getLayout, setLayout } from "./utils/layout";
 
 export function normalizeLocalHttpBaseUrl(baseUrl: string): string {
   return baseUrl.replace(
@@ -516,6 +517,21 @@ export function initPanelConfig(extensionAPI: any) {
             const enabled = !!evt?.target?.checked;
             multiProviderSettings.graphTools = enabled;
             extensionAPI.settings.set("copilot-graph-tools", enabled);
+          },
+        },
+      },
+      {
+        id: "copilot-layout",
+        name: "Window",
+        description:
+          "Show Copilot as a sidebar on the right, or as a floating window you can drag and resize. You can also switch from the button in Copilot's header.",
+        action: {
+          type: "select",
+          items: [LAYOUT_LABELS.sidebar, LAYOUT_LABELS.floating],
+          value: LAYOUT_LABELS[getLayout()],
+          onChange: (evt: any) => {
+            const label = typeof evt === "string" ? evt : evt?.target?.value;
+            setLayout(label === LAYOUT_LABELS.floating ? "floating" : "sidebar");
           },
         },
       },

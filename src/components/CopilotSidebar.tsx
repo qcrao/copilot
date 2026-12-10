@@ -2,7 +2,9 @@
 import React, { useCallback, useEffect, useRef } from "react";
 
 interface CopilotSidebarProps {
-  isVisible: boolean;
+  /** Docked as the right sidebar. When false (floating or minimized) this only
+   * hosts the widget, so switching modes never remounts it. */
+  docked: boolean;
   children: React.ReactNode;
   width?: number;
   onWidthChange?: (width: number) => void;
@@ -13,7 +15,7 @@ const MIN_WIDTH_PX = 360;
 const MAX_WIDTH_RATIO = 0.66; // at most 66% of viewport width
 
 export const CopilotSidebar: React.FC<CopilotSidebarProps> = ({
-  isVisible,
+  docked,
   children,
   width: initialWidth,
   onWidthChange,
@@ -28,17 +30,15 @@ export const CopilotSidebar: React.FC<CopilotSidebarProps> = ({
 
   // Apply right margin to the body to avoid overlapping Roam content
   useEffect(() => {
-    if (isVisible) {
-      document.body.style.marginRight = `${width}px`;
-    } else {
-      document.body.style.marginRight = "";
-    }
+    document.body.style.marginRight = docked ? `${width}px` : "";
+  }, [docked, width]);
 
+  useEffect(() => {
     return () => {
       // On unmount, reset margin to avoid leaving the page shifted
       document.body.style.marginRight = "";
     };
-  }, [isVisible, width]);
+  }, []);
 
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
@@ -79,35 +79,32 @@ export const CopilotSidebar: React.FC<CopilotSidebarProps> = ({
     window.addEventListener("blur", stopResizing);
   }, [handleMouseMove, stopResizing, width]);
 
-  if (!isVisible) return null;
-
+  // Same element structure in every mode: only classes change, so React keeps
+  // the widget (and its conversation) mounted.
   return (
-    <div 
-      className="roam-copilot-sidebar-container" 
-      style={{ 
-        width,
-      }}
+    <div
+      className={docked ? "roam-copilot-sidebar-container" : "roam-copilot-detached-host"}
+      style={docked ? { width } : undefined}
     >
-      {/* Left border resize handle - outside the sidebar content */}
-      <div
-        className="roam-copilot-sidebar-left-resize"
-        title="Drag to resize"
-        onMouseDown={startResizing}
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: '8px',
-          cursor: 'col-resize',
-          background: 'transparent',
-          zIndex: 10001,
-          pointerEvents: 'auto',
-        }}
-      />
-      <div className="roam-copilot-sidebar">
-        {children}
-      </div>
+      {docked && (
+        <div
+          className="roam-copilot-sidebar-left-resize"
+          title="Drag to resize"
+          onMouseDown={startResizing}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: "8px",
+            cursor: "col-resize",
+            background: "transparent",
+            zIndex: 10001,
+            pointerEvents: "auto",
+          }}
+        />
+      )}
+      <div className={docked ? "roam-copilot-sidebar" : "roam-copilot-detached"}>{children}</div>
     </div>
   );
 };

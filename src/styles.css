@@ -88,8 +88,8 @@
   /* Sizing */
   width: min(50vw, 1200px);
   height: min(80vh, 1000px);
-  min-width: 500px;
-  min-height: 600px;
+  min-width: 360px;
+  min-height: 420px;
   max-width: 1200px;
   max-height: 1000px;
 
@@ -111,6 +111,20 @@
   /* Disable browser default resize */
   resize: none;
   overflow: hidden;
+}
+
+/* Floating window: above Roam's page, below its popovers, menus and command
+   palette (Blueprint portals sit at z-index 20) */
+.roam-copilot-expanded.is-floating {
+  z-index: 19;
+}
+
+.roam-copilot-expanded.is-floating .roam-copilot-header {
+  user-select: none;
+}
+
+.roam-copilot-expanded.is-floating .roam-copilot-header .bp3-button {
+  cursor: pointer;
 }
 
 /* Sidebar container */
@@ -1013,7 +1027,7 @@ details[style*="thinking"][open] {
 /* Adjust main copilot expanded area for conversation list */
 .roam-copilot-expanded {
   /* Ensure the expanded area can accommodate the conversation list */
-  min-width: 400px;
+  min-width: 360px;
   max-width: calc(100vw - 40px);
 }
 
@@ -1038,8 +1052,8 @@ details[style*="thinking"][open] {
     /* On smaller screens, adjust sizing */
     width: min(90vw, 800px);
     height: min(85vh, 700px);
-    min-width: 400px;
-    min-height: 500px;
+    min-width: 360px;
+    min-height: 420px;
   }
 }
 
@@ -1573,69 +1587,70 @@ details[style*="thinking"][open] {
   content: none !important;
 }
 
-/* Corner handles - 10x10px for diagonal resizing */
+/* Corner handles: 16px so the hit area survives the window's 12px rounded,
+   overflow-hidden corners */
 .rr-copilot-resize-nw {
   top: 0;
   left: 0;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   cursor: nw-resize;
 }
 
 .rr-copilot-resize-ne {
   top: 0;
   right: 0;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   cursor: ne-resize;
 }
 
 .rr-copilot-resize-sw {
   bottom: 0;
   left: 0;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   cursor: sw-resize;
 }
 
 .rr-copilot-resize-se {
   bottom: 0;
   right: 0;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   cursor: se-resize;
 }
 
-/* Edge handles - 5px wide strips for single-direction resizing */
+/* Edge handles - 6px strips for single-direction resizing */
 .rr-copilot-resize-n {
   top: 0;
-  left: 10px;
-  right: 10px;
-  height: 5px;
+  left: 16px;
+  right: 16px;
+  height: 6px;
   cursor: n-resize;
 }
 
 .rr-copilot-resize-s {
   bottom: 0;
-  left: 10px;
-  right: 10px;
-  height: 5px;
+  left: 16px;
+  right: 16px;
+  height: 6px;
   cursor: s-resize;
 }
 
 .rr-copilot-resize-w {
   left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 5px;
+  top: 16px;
+  bottom: 16px;
+  width: 6px;
   cursor: w-resize;
 }
 
 .rr-copilot-resize-e {
   right: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 5px;
+  top: 16px;
+  bottom: 16px;
+  width: 6px;
   cursor: e-resize;
 }
 
@@ -3325,6 +3340,10 @@ body.rr-copilot-theme-dark #roam-copilot-root .bp3-input {
 
 body.rr-copilot-theme-dark #roam-copilot-root .bp3-input::placeholder {
   color: var(--rc-text-faint);
+}
+
+body.rr-copilot-theme-dark .roam-copilot-expanded.is-floating {
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 
 body.rr-copilot-theme-dark #roam-copilot-root ::-webkit-scrollbar-thumb {

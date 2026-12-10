@@ -12,7 +12,8 @@ export const loadRoamExtensionCommands = async (
   extensionAPI: any,
   toggleCopilot: () => void,
   openCopilot: () => void,
-  closeCopilot: () => void
+  closeCopilot: () => void,
+  toggleFloating: () => void
 ) => {
   extensionAPI.ui.commandPalette.addCommand({
     label: "Toggle Roam Copilot",
@@ -33,6 +34,11 @@ export const loadRoamExtensionCommands = async (
     callback: () => {
       closeCopilot();
     },
+  });
+
+  extensionAPI.ui.commandPalette.addCommand({
+    label: "Roam Copilot: Switch between sidebar and floating window",
+    callback: toggleFloating,
   });
 };
 const blockMenuLabel = (label: string) => `Copilot: ${label}`;

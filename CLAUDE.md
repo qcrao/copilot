@@ -20,7 +20,8 @@ npm run dev          # roamjs-scripts dev build with watch
 
 ## Architecture
 
-- **Entry point**: `src/index.tsx` – extension lifecycle (onload/onunload), sidebar container rendering
+- **Entry point**: `src/index.tsx` – extension lifecycle (onload/onunload), sidebar container rendering. Docked, floating and minimized all render the same tree (`CopilotSidebar` > `CopilotWidget`, only classes change) so switching never remounts the widget or drops the conversation; keep it that way
+- **Layout**: `src/utils/layout.ts` – sidebar or floating window (`copilot-layout` setting; Roam stores the select's label, so both forms are parsed), switched from the header button, the settings panel or the command palette. Floating position/size live in localStorage per device and are clamped to the viewport; the window sits at z-index 19, under Blueprint portals (20)
 - **Settings**: `src/settings.ts` – provider API keys, custom model lists, `saveCurrentModel()` for persisting the selected model
 - **Providers & models**: `src/types.ts` (`AI_PROVIDERS`, `inferProviderFromModel`) and `src/utils/tokenLimits.ts` (context window / output limits resolved by model family)
 - **LLM calls**: `src/utils/llmUtil.ts` – Vercel AI SDK (`ai` v7) streaming; Ollama uses its native `/api/chat` endpoint
