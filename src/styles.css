@@ -3472,3 +3472,88 @@ body.rr-copilot-theme-dark .roam-copilot-expanded.is-floating {
 body.rr-copilot-theme-dark #roam-copilot-root ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.18);
 }
+
+/* Skill target chip above the input (block menu "Run skill…") */
+.rr-copilot-skill-target {
+  padding: 6px 12px 0;
+}
+
+.rr-copilot-skill-target .bp3-tag {
+  max-width: 100%;
+  background: var(--rc-bg-muted, #f1f3f4);
+  color: var(--rc-text, #393a3d);
+}
+
+/* Chat history: batch selection and search matches */
+.rr-copilot-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 6px;
+  border-bottom: 1px solid var(--rc-border, #e8eaed);
+}
+
+.rr-copilot-selection-bar .bp3-control {
+  margin: 0;
+  font-size: 12px;
+  color: var(--rc-text-muted, #5c7080);
+}
+
+.rr-copilot-conversation-check.bp3-control {
+  margin: 1px 6px 0 0;
+}
+
+.rr-copilot-conversation-match {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--rc-text-muted, #5c7080);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.rr-copilot-theme-dark #roam-copilot-root .bp3-control {
+  color: var(--rc-text-muted);
+}
+
+.rr-copilot-conversation-check.bp3-control {
+  pointer-events: none;
+}
+
+/* Chat history "Clean up" menu: same link-style overrides as the model menu */
+.rr-copilot-cleanup-menu .bp3-menu-item,
+.rr-copilot-cleanup-menu .bp3-menu-item:hover,
+.rr-copilot-cleanup-menu .bp3-menu-item:focus {
+  text-decoration: none;
+  font-size: 13px;
+  color: var(--rc-text, #182026);
+}
+
+.rr-copilot-cleanup-menu .bp3-menu-item.bp3-disabled {
+  color: var(--rc-text-faint, rgba(92, 112, 128, 0.6));
+}
+
+body.rr-copilot-theme-dark .rr-copilot-cleanup-menu.bp3-menu {
+  background: var(--rc-bg-subtle);
+}
+
+body.rr-copilot-theme-dark .rr-copilot-cleanup-menu .bp3-menu-item:hover:not(.bp3-disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.rr-copilot-theme-dark .rr-copilot-cleanup-menu .bp3-menu-item .bp3-icon,
+body.rr-copilot-theme-dark .rr-copilot-cleanup-menu .bp3-menu-item-label {
+  color: var(--rc-text-muted);
+}
+
+.rr-copilot-selection-bar .bp3-control,
+.rr-copilot-selection-bar .bp3-button {
+  white-space: nowrap;
+}
+
+.rr-copilot-selection-bar .bp3-button {
+  font-size: 12px;
+  min-height: 24px;
+  padding: 0 8px;
+}

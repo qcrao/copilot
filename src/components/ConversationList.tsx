@@ -1,7 +1,18 @@
 // src/components/ConversationList.tsx
-import React, { useState, useEffect, useCallback } from "react";
-import { Button, Icon, InputGroup, Spinner } from "@blueprintjs/core";
-import { ConversationListState } from "../types";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  Button,
+  Checkbox,
+  Icon,
+  InputGroup,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  Popover,
+  Position,
+  Spinner,
+} from "@blueprintjs/core";
+import { ConversationMetadata } from "../types";
 import { ConversationService } from "../services/conversationService";
 import { ConversationItem } from "./ConversationItem";
 
@@ -14,6 +25,23 @@ interface ConversationListProps {
   isLoading: boolean;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const olderThan = (conversations: ConversationMetadata[], days: number) => {
+  const cutoff = Date.now() - days * DAY_MS;
+  return conversations.filter((c) => new Date(c.lastUpdated).getTime() < cutoff);
+};
+
+/** A short excerpt around the first match in a conversation's text. */
+function snippetAround(text: string, query: string): string {
+  const at = text.indexOf(query);
+  if (at < 0) return "";
+  const start = Math.max(0, at - 24);
+  const end = Math.min(text.length, at + query.length + 40);
+  const body = text.slice(start, end).replace(/\s+/g, " ").trim();
+  return `${start > 0 ? "…" : ""}${body}${end < text.length ? "…" : ""}`;
+}
+
 export const ConversationList: React.FC<ConversationListProps> = ({
   isVisible,
   onToggle,
@@ -22,141 +50,153 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   onNewConversation,
   isLoading,
 }) => {
-  const [state, setState] = useState<ConversationListState>({
-    conversations: [],
-    currentConversationId,
-    isLoading: false,
-    searchQuery: "",
-    showList: isVisible,
-  });
-
+  const [conversations, setConversations] = useState<ConversationMetadata[]>([]);
+  const [searchIndex, setSearchIndex] = useState<Map<string, string>>(new Map());
+  const [isListLoading, setIsListLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [refreshSuccess, setRefreshSuccess] = useState(false);
+
+  // Selection mode for batch delete
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const loadConversations = useCallback(async () => {
     setIsRefreshing(true);
-    setState((prev) => ({ ...prev, isLoading: true }));
-
+    setIsListLoading(true);
     try {
-      const conversations = await ConversationService.loadConversations();
-      setState((prev) => ({
-        ...prev,
-        conversations,
-        isLoading: false,
-      }));
-
-      // Show success feedback
-      setRefreshSuccess(true);
-      setTimeout(() => setRefreshSuccess(false), 1500);
+      setConversations(await ConversationService.loadConversations());
+      setSearchIndex(ConversationService.loadSearchIndex());
     } catch (error) {
       console.error("Failed to load conversations:", error);
-      setState((prev) => ({ ...prev, isLoading: false }));
     } finally {
+      setIsListLoading(false);
       setIsRefreshing(false);
     }
   }, []);
 
-  // Load conversations on mount
+  // Refresh whenever the list is shown
   useEffect(() => {
-    loadConversations();
-  }, [loadConversations]);
-
-  // Update current conversation ID when prop changes
-  useEffect(() => {
-    setState((prev) => ({
-      ...prev,
-      currentConversationId,
-    }));
-  }, [currentConversationId]);
-
-  // Update visibility when prop changes and refresh list when shown
-  useEffect(() => {
-    setState((prev) => ({
-      ...prev,
-      showList: isVisible,
-    }));
-
-    // Auto-refresh when conversation list is shown
-    if (isVisible) {
-      loadConversations();
-    }
+    if (isVisible) loadConversations();
   }, [isVisible, loadConversations]);
+
+  const exitSelection = useCallback(() => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+    setConfirmDelete(false);
+  }, []);
+
+  // Leaving the panel ends selection mode
+  useEffect(() => {
+    if (!isVisible) exitSelection();
+  }, [isVisible, exitSelection]);
+
+  const query = searchQuery.trim().toLowerCase();
+  const { filtered, snippets } = useMemo(() => {
+    const snippets = new Map<string, string>();
+    if (!query) return { filtered: conversations, snippets };
+    const filtered = conversations.filter((conv) => {
+      if (conv.title.toLowerCase().includes(query)) return true;
+      if (conv.tags?.some((tag) => tag.toLowerCase().includes(query))) return true;
+      const text = searchIndex.get(conv.id);
+      if (text && text.includes(query)) {
+        snippets.set(conv.id, snippetAround(text, query));
+        return true;
+      }
+      return false;
+    });
+    return { filtered, snippets };
+  }, [conversations, searchIndex, query]);
+
+  // Only conversations still on screen count as selected, so a search can't
+  // leave hidden ones queued for deletion
+  const visibleSelected = useMemo(
+    () => filtered.filter((c) => selectedIds.has(c.id)).map((c) => c.id),
+    [filtered, selectedIds]
+  );
+  const allVisibleSelected = filtered.length > 0 && visibleSelected.length === filtered.length;
+
+  const toggleSelect = useCallback((id: string) => {
+    setConfirmDelete(false);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = () => {
+    setConfirmDelete(false);
+    setSelectedIds(allVisibleSelected ? new Set() : new Set(filtered.map((c) => c.id)));
+  };
+
+  /** Enter selection mode with these conversations ticked (and the search cleared). */
+  const startSelection = (ids: string[]) => {
+    setSearchQuery("");
+    setSelecting(true);
+    setConfirmDelete(false);
+    setSelectedIds(new Set(ids));
+  };
+
+  const deleteSelected = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    const ids = visibleSelected;
+    setIsDeleting(true);
+    try {
+      // Leave the open chat first, so it isn't saved back under a deleted id
+      if (currentConversationId && ids.includes(currentConversationId)) onNewConversation();
+      await ConversationService.deleteConversations(ids);
+      exitSelection();
+      await loadConversations();
+    } catch (error) {
+      console.error("Failed to delete conversations:", error);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleDeleteConversation = useCallback(
     async (conversationId: string) => {
-      try {
-        await ConversationService.deleteConversation(conversationId);
-
-        // Reload conversations
-        await loadConversations();
-
-        // If deleted conversation was current, start new conversation
-        if (conversationId === currentConversationId) {
-          onNewConversation();
-        }
-      } catch (error) {
-        console.error("Failed to delete conversation:", error);
-        throw error;
-      }
+      await ConversationService.deleteConversation(conversationId);
+      if (conversationId === currentConversationId) onNewConversation();
+      await loadConversations();
     },
     [currentConversationId, onNewConversation, loadConversations]
   );
 
-  const handleDeleteAll = useCallback(async () => {
-    if (!showDeleteConfirm) {
-      setShowDeleteConfirm(true);
-      return;
-    }
+  const older30 = olderThan(conversations, 30);
+  const older90 = olderThan(conversations, 90);
 
-    setIsDeleting(true);
-    setShowDeleteConfirm(false);
-
-    try {
-      // Delete all conversations using service method
-      await ConversationService.deleteAllConversations();
-
-      // Reload conversations
-      await loadConversations();
-
-      // Start new conversation
-      onNewConversation();
-    } catch (error) {
-      console.error("Failed to delete all conversations:", error);
-    } finally {
-      setIsDeleting(false);
-    }
-  }, [showDeleteConfirm, loadConversations, onNewConversation]);
-
-  const handleCancelDeleteAll = useCallback(() => {
-    setShowDeleteConfirm(false);
-  }, []);
-
-  const handleSearchChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      setState((prev) => ({
-        ...prev,
-        searchQuery: event.target.value,
-      }));
-    },
-    []
-  );
-
-  const filteredConversations = state.conversations.filter(
-    (conv) =>
-      conv.title.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
-      (conv.tags &&
-        conv.tags.some((tag) =>
-          tag.toLowerCase().includes(state.searchQuery.toLowerCase())
-        ))
-  );
-
-  const handleConversationClick = useCallback(
-    (conversationId: string) => {
-      onConversationSelect(conversationId);
-    },
-    [onConversationSelect]
+  const cleanupMenu = (
+    <Menu className="rr-copilot-cleanup-menu">
+      <MenuItem icon="tick" text="Select conversations" onClick={() => startSelection([])} />
+      <MenuDivider />
+      <MenuItem
+        icon="history"
+        text="Not updated in 30 days"
+        label={String(older30.length)}
+        disabled={older30.length === 0}
+        onClick={() => startSelection(older30.map((c) => c.id))}
+      />
+      <MenuItem
+        icon="history"
+        text="Not updated in 90 days"
+        label={String(older90.length)}
+        disabled={older90.length === 0}
+        onClick={() => startSelection(older90.map((c) => c.id))}
+      />
+      <MenuItem
+        icon="trash"
+        text="All conversations"
+        label={String(conversations.length)}
+        onClick={() => startSelection(conversations.map((c) => c.id))}
+      />
+    </Menu>
   );
 
   return (
@@ -168,13 +208,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         top: "0",
         bottom: "0",
         width: "280px",
-        backgroundColor: "var(--rc-bg-subtle, #fbfcfd)", // Softer background like Roam sidebars
-        borderLeft: "1px solid var(--rc-border, #e1e5e9)", // Add left border to separate from Roam
-        borderRight: "1px solid var(--rc-border, #e1e5e9)", // Match the content-wrapper border color
+        backgroundColor: "var(--rc-bg-subtle, #fbfcfd)",
+        borderLeft: "1px solid var(--rc-border, #e1e5e9)",
+        borderRight: "1px solid var(--rc-border, #e1e5e9)",
         display: "flex",
         flexDirection: "column",
         zIndex: 1001,
-        boxShadow: "0 0 12px rgba(0,0,0,0.04), 1px 0 4px rgba(0,0,0,0.06)", // Softer, more Roam-like shadow
+        boxShadow: "0 0 12px rgba(0,0,0,0.04), 1px 0 4px rgba(0,0,0,0.06)",
         transform: isVisible ? "translateX(0)" : "translateX(-100%)",
         transition: "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
       }}
@@ -182,14 +222,14 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       {/* Header */}
       <div
         style={{
-          height: "45px", // Match main copilot header height
-          padding: "0 16px",
-          borderBottom: "1px solid var(--rc-border, #e8eaed)", // More subtle divider
-          backgroundColor: "var(--rc-bg-muted, #f1f3f4)", // Match Roam's subtle header background
+          height: "45px",
+          padding: "0 10px 0 16px",
+          borderBottom: "1px solid var(--rc-border, #e8eaed)",
+          backgroundColor: "var(--rc-bg-muted, #f1f3f4)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          flexShrink: 0, // Prevent shrinking like main header
+          flexShrink: 0,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -206,113 +246,94 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: "4px" }}>
+        <div style={{ display: "flex", gap: "2px" }}>
           <Button
             minimal
             small
-            icon={refreshSuccess ? "confirm" : "refresh"}
+            icon="refresh"
             onClick={loadConversations}
-            title={
-              isRefreshing
-                ? "Refreshing..."
-                : refreshSuccess
-                ? "Refreshed!"
-                : "Refresh List"
-            }
+            title={isRefreshing ? "Refreshing..." : "Refresh list"}
             disabled={isRefreshing}
             className={isRefreshing ? "rr-copilot-refresh-spinning" : ""}
-            style={{
-              color: refreshSuccess ? "#0f9960" : "var(--rc-text, #393a3d)",
-              transition: "color 0.2s ease",
-            }}
           />
-          {state.conversations.length > 0 && !showDeleteConfirm && (
-            <Button
+          {conversations.length > 0 && !selecting && (
+            <Popover
+              content={cleanupMenu}
+              position={Position.BOTTOM_RIGHT}
               minimal
-              small
-              icon="trash"
-              onClick={handleDeleteAll}
-              title="Delete All Conversations"
-              style={{ color: "var(--rc-text-muted, #5c7080)" }}
-            />
+              popoverClassName="rr-copilot-popover"
+            >
+              <Button minimal small icon="trash" title="Clean up conversations" />
+            </Popover>
           )}
-          {showDeleteConfirm && (
-            <>
-              <Button
-                minimal
-                small
-                icon={isDeleting ? "refresh" : "tick"}
-                onClick={handleDeleteAll}
-                disabled={isDeleting}
-                style={{
-                  minWidth: "20px",
-                  minHeight: "20px",
-                }}
-                title="Confirm Delete All"
-                className={`${
-                  isDeleting ? "rr-copilot-refresh-spinning" : ""
-                } rr-copilot-delete-confirm`}
-              />
-              <Button
-                minimal
-                small
-                icon="cross"
-                onClick={handleCancelDeleteAll}
-                disabled={isDeleting}
-                style={{
-                  minWidth: "20px",
-                  minHeight: "20px",
-                  color: "var(--rc-text-muted, #666)",
-                }}
-                title="Cancel"
-              />
-            </>
-          )}
-          <Button
-            minimal
-            small
-            icon="chevron-left"
-            onClick={onToggle}
-            title="Hide Chat List"
-            style={{ color: "var(--rc-text-muted, #5c7080)" }}
-          />
+          <Button minimal small icon="chevron-left" onClick={onToggle} title="Hide chat list" />
         </div>
       </div>
 
       {/* Search */}
-      <div style={{ padding: "10px 16px", backgroundColor: "var(--rc-bg-subtle, #fbfcfd)" }}>
+      <div style={{ padding: "10px 16px 6px", backgroundColor: "var(--rc-bg-subtle, #fbfcfd)" }}>
         <InputGroup
-          placeholder="Search conversations..."
-          value={state.searchQuery}
-          onChange={handleSearchChange}
-          leftIcon="search"
-          style={{
-            fontSize: "13px",
-            height: "34px",
+          placeholder="Search titles and messages..."
+          value={searchQuery}
+          onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+            setSearchQuery(event.target.value);
+            setConfirmDelete(false);
           }}
+          leftIcon="search"
+          rightElement={
+            searchQuery ? (
+              <Button
+                minimal
+                small
+                icon="cross"
+                onClick={() => {
+                  setSearchQuery("");
+                  setConfirmDelete(false);
+                }}
+                title="Clear search"
+              />
+            ) : undefined
+          }
+          small
         />
       </div>
 
+      {/* Selection bar */}
+      {selecting && (
+        <div className="rr-copilot-selection-bar">
+          <Checkbox
+            checked={allVisibleSelected}
+            indeterminate={visibleSelected.length > 0 && !allVisibleSelected}
+            onChange={toggleSelectAll}
+            label={visibleSelected.length ? `${visibleSelected.length} selected` : "All"}
+            disabled={filtered.length === 0 || isDeleting}
+          />
+          <div style={{ display: "flex", gap: "4px", marginLeft: "auto" }}>
+            <Button
+              small
+              intent="danger"
+              icon={confirmDelete ? "warning-sign" : "trash"}
+              loading={isDeleting}
+              disabled={visibleSelected.length === 0 || isLoading}
+              onClick={deleteSelected}
+              title={isLoading ? "Wait for the reply to finish" : undefined}
+            >
+              {confirmDelete ? `Delete ${visibleSelected.length}?` : "Delete"}
+            </Button>
+            <Button small minimal onClick={exitSelection} disabled={isDeleting}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Conversation List */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          padding: "8px 6px", // Better padding for new item styles
-        }}
-      >
-        {state.isLoading ? (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              height: "100px",
-            }}
-          >
+      <div style={{ flex: 1, overflowY: "auto", padding: "4px 6px 8px" }}>
+        {isListLoading && conversations.length === 0 ? (
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100px" }}>
             <Spinner size={24} />
           </div>
-        ) : filteredConversations.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <div
             style={{
               textAlign: "center",
@@ -322,60 +343,49 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               lineHeight: "1.5",
             }}
           >
-            {state.searchQuery ? (
-              <>
-                <Icon
-                  icon="search"
-                  size={32}
-                  style={{ opacity: 0.3, marginBottom: "12px" }}
-                />
-                <div>No matching conversations found</div>
-              </>
+            <Icon icon={query ? "search" : "chat"} size={32} style={{ opacity: 0.3, marginBottom: "12px" }} />
+            {query ? (
+              <div>No matching conversations</div>
             ) : (
               <>
-                <Icon
-                  icon="chat"
-                  size={32}
-                  style={{ opacity: 0.3, marginBottom: "12px" }}
-                />
                 <div>No saved conversations yet</div>
                 <div style={{ marginTop: "8px", fontSize: "12px" }}>
-                  Conversations will be auto-saved after chatting
+                  Conversations are saved after chatting
                 </div>
               </>
             )}
           </div>
         ) : (
-          <div>
-            {filteredConversations.map((conversation) => (
-              <ConversationItem
-                key={conversation.id}
-                conversation={conversation}
-                isActive={conversation.id === currentConversationId}
-                onClick={() => handleConversationClick(conversation.id)}
-                onDelete={handleDeleteConversation}
-                disabled={isLoading}
-              />
-            ))}
-          </div>
+          filtered.map((conversation) => (
+            <ConversationItem
+              key={conversation.id}
+              conversation={conversation}
+              isActive={conversation.id === currentConversationId}
+              onClick={() => onConversationSelect(conversation.id)}
+              onDelete={handleDeleteConversation}
+              disabled={isLoading && !selecting}
+              selectable={selecting}
+              selected={selectedIds.has(conversation.id)}
+              onToggleSelect={toggleSelect}
+              matchSnippet={snippets.get(conversation.id)}
+            />
+          ))
         )}
       </div>
 
-      {/* Footer Stats */}
+      {/* Footer */}
       <div
         style={{
-          padding: "10px 16px",
+          padding: "8px 16px",
           borderTop: "1px solid var(--rc-border, #e8eaed)",
           backgroundColor: "var(--rc-bg-muted, #f1f3f4)",
           fontSize: "11px",
           color: "var(--rc-text-muted, #5c7080)",
           textAlign: "center",
-          fontWeight: "400",
         }}
       >
-        {filteredConversations.length} conversation
-        {filteredConversations.length !== 1 ? "s" : ""}
-        {state.searchQuery && ` (filtered from ${state.conversations.length})`}
+        {filtered.length} conversation{filtered.length !== 1 ? "s" : ""}
+        {query && ` (of ${conversations.length})`}
       </div>
     </div>
   );

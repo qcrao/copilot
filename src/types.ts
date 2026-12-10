@@ -165,22 +165,6 @@ export interface ConversationData {
   metadata: ConversationMetadata;
 }
 
-export interface ConversationSettings {
-  maxConversations: number; // Default 50
-  maxMessagesPerConversation: number; // Default 100
-  autoCleanup: boolean; // Auto clean old conversation
-  compressionThreshold: number; // Compression threshold (character count)
-  maxAge: number; // Maximum save days
-}
-
-export interface ConversationListState {
-  conversations: ConversationMetadata[];
-  currentConversationId: string | null;
-  isLoading: boolean;
-  searchQuery: string;
-  showList: boolean;
-}
-
 // An entry in the "/" menu (a skill, shaped for PromptMenu)
 export interface PromptTemplate {
   id: string;

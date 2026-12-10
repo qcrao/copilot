@@ -230,8 +230,11 @@ export class AIService {
     // answer in the language of the notes they run on instead.
     const skillMatch = userMessage.match(/<(builtin-skill|skill)>\n([\s\S]*?)\n<\/\1>/);
     if (skillMatch) {
+      // Order: the user's own skill text, then the block it runs on, then the notes
+      const target = userMessage.match(/<target-block>\n([\s\S]*?)\n<\/target-block>/)?.[1];
       const language =
         (skillMatch[1] === "skill" ? detectScriptLanguage(skillMatch[2]) : undefined) ??
+        (target ? detectScriptLanguage(target) : undefined) ??
         detectScriptLanguage(this.notesText(context) || context);
       return language
         ? `\n\n**LANGUAGE REQUIREMENT:** Respond in ${language}, ` +

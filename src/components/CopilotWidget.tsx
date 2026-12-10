@@ -1,6 +1,6 @@
 // src/components/CopilotWidget.tsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Button, Icon } from "@blueprintjs/core";
+import { Button, Icon, Tag } from "@blueprintjs/core";
 import { IconNames } from "@blueprintjs/icons";
 // Removing chatscope imports - using custom MessageList now
 import {
@@ -17,7 +17,14 @@ import { composeUnifiedContext } from "../services/contextComposer";
 import { multiProviderSettings } from "../settings";
 import { AI_PROVIDERS, AgentStep, WriteProposal, inferProviderFromModel } from "../types";
 import { applyProposal, undoProposal } from "../services/writeTools";
-import { COPILOT_RUN_EVENT, takePendingCopilotRun } from "../services/blockActions";
+import {
+  COPILOT_RUN_EVENT,
+  COPILOT_SKILL_PICK_EVENT,
+  SkillTarget,
+  blockSnippet,
+  takePendingCopilotRun,
+  takePendingSkillPick,
+} from "../services/blockActions";
 import { Skill, buildSkillRequest } from "../services/skills";
 import { openPage } from "../services/copilotPages";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
@@ -132,6 +139,14 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     null
   );
   const [showConversationList, setShowConversationList] = useState(false);
+  // Block a skill will run on (block menu "Run skill…"). Shown as a chip above
+  // the input and cleared after a skill run, a plain message or a new chat.
+  const [skillTarget, setSkillTargetState] = useState<SkillTarget | null>(null);
+  const skillTargetRef = useRef<SkillTarget | null>(null);
+  const setSkillTarget = (target: SkillTarget | null) => {
+    skillTargetRef.current = target;
+    setSkillTargetState(target);
+  };
   const [currentConversationId, setCurrentConversationId] = useState<
     string | null
   >(null);
@@ -727,6 +742,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
     // Block actions don't come from the input box: leave the user's draft alone
     if (typeof messageInput === "string" && !options?.display) {
+      setSkillTarget(null);
       const hasMentionedContext = !!mentionedPageContext;
       chatInputRef.current?.clear({
         preserveMentionedPageContext: hasMentionedContext,
@@ -1420,6 +1436,32 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     handleSendMessageRef.current(request.prompt, { display: request.display });
   }, []);
 
+  // "Run skill…" from the block menu or palette: open the skill menu, with the
+  // block (if any) as the target
+  const consumePendingSkillPick = useCallback(() => {
+    if (!isOpenRef.current) return;
+    const request = takePendingSkillPick();
+    if (!request) return;
+    setShowSetup(false);
+    setSkillTarget(request.target);
+    // The input may still be mounting when Copilot was just opened
+    let tries = 0;
+    const open = () => {
+      if (chatInputRef.current) chatInputRef.current.openSkillMenu();
+      else if (tries++ < 20) setTimeout(open, 50);
+    };
+    setTimeout(open, 50);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener(COPILOT_SKILL_PICK_EVENT, consumePendingSkillPick);
+    const timer = setTimeout(consumePendingSkillPick, 0);
+    return () => {
+      window.removeEventListener(COPILOT_SKILL_PICK_EVENT, consumePendingSkillPick);
+      clearTimeout(timer);
+    };
+  }, [consumePendingSkillPick]);
+
   useEffect(() => {
     window.addEventListener(COPILOT_RUN_EVENT, consumePendingRun);
     const timer = setTimeout(consumePendingRun, 0); // a request made before mount
@@ -1431,7 +1473,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
   useEffect(() => {
     if (!state.isLoading && isOpen) consumePendingRun();
-  }, [state.isLoading, isOpen, consumePendingRun]);
+    if (isOpen) consumePendingSkillPick();
+  }, [state.isLoading, isOpen, consumePendingRun, consumePendingSkillPick]);
 
   // Proposal cards: apply / undo / discard. Only these user actions write to the graph.
   const proposalsInFlightRef = useRef<Set<string>>(new Set());
@@ -1668,6 +1711,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   };
 
   const handleNewConversation = () => {
+    setSkillTarget(null);
     // Cancel any ongoing request first
     if (currentRequestAbortController.current) {
       currentRequestAbortController.current.abort();
@@ -1743,11 +1787,17 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   // Skills: the page outline becomes the request, with {page}/{today} filled in
   const handleRunSkill = (skill: Pick<Skill, "title" | "name" | "builtin">, extra?: string) => {
     const context = mentionedPageContext || pageContextRef.current;
+    const target = skillTargetRef.current;
     const request = buildSkillRequest(
       skill,
-      { pageTitle: context?.currentPage?.title, selection: context?.selectedText },
+      {
+        pageTitle: context?.currentPage?.title,
+        selection: context?.selectedText,
+        block: target ?? undefined,
+      },
       extra
     );
+    setSkillTarget(null);
     if (!request) {
       void openPage(skill.title); // Empty skill: take the user to the page to write it
       return;
@@ -2339,6 +2389,19 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
           </div>
 
           {/* Context Preview moved into ChatInput for placement control */}
+
+          {skillTarget && (
+            <div className="rr-copilot-skill-target">
+              <Tag
+                minimal
+                icon="locate"
+                onRemove={() => setSkillTarget(null)}
+                title={skillTarget.text}
+              >
+                Run a skill on “{blockSnippet(skillTarget.text, 40)}”
+              </Tag>
+            </div>
+          )}
 
           <ChatInput
             ref={chatInputRef}

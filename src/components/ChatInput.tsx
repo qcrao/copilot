@@ -61,6 +61,8 @@ export interface ChatInputHandle {
     updater: (current: string) => string
   ) => Promise<void>;
   getSerializedContent: () => string;
+  /** Focus the input and open the "/" skill menu. */
+  openSkillMenu: () => void;
 }
 
 export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
@@ -653,6 +655,16 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
         }
       },
       getSerializedContent: () => serializedContentRef.current || "",
+      openSkillMenu: () => {
+        if (!editor) return;
+        // Typing "/" at the end opens the skill menu through the normal input path
+        const text = editor.getText();
+        const chain = editor.chain().focus("end");
+        if (!/(^|\s)\/[^\/\s]*$/.test(text)) {
+          chain.insertContent(text && !/\s$/.test(text) ? " /" : "/");
+        }
+        chain.run();
+      },
     }),
     [editor, initializeWithReferences, onChange, updateSerializedContent]
   );

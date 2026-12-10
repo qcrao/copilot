@@ -5,7 +5,7 @@
 // copied out (or pasted in) verbatim and Roam doesn't render its syntax.
 // Running a skill sends the instruction as the user's request, so the model
 // can use the graph tools and propose writes like any other request.
-import { CopilotRunRequest } from "./blockActions";
+import { CopilotRunRequest, blockSnippet } from "./blockActions";
 import { hideLegacyTemplates, readLegacyTemplates } from "./legacyTemplates";
 import { BUILTIN_SKILLS, BuiltinSkill } from "../data/builtinSkills";
 import {
@@ -87,6 +87,8 @@ export interface SkillVariables {
   pageTitle?: string;
   selection?: string;
   now?: Date;
+  /** A block the skill runs on (block menu "Run skill…"); also fills {selection}. */
+  block?: { uid: string; text: string };
 }
 
 /**
@@ -105,11 +107,15 @@ export function fillSkillVariables(text: string, vars: SkillVariables): string {
   } catch {
     // Keep the ISO date if the Roam helper is unavailable.
   }
-  return text
-    .replace(/\{page\}/gi, vars.pageTitle ? `[[${vars.pageTitle}]]` : "the current page")
-    .replace(/\{today\}/gi, `[[${todayTitle}]]`)
-    .replace(/\{date\}/gi, iso)
-    .replace(/\{selection\}/gi, vars.selection?.trim() ? `"${vars.selection.trim()}"` : "(nothing selected)");
+  const selection = (vars.block?.text ?? vars.selection)?.trim();
+  const values: Record<string, string> = {
+    page: vars.pageTitle ? `[[${vars.pageTitle}]]` : "the current page",
+    today: `[[${todayTitle}]]`,
+    date: iso,
+    selection: selection ? `"${selection}"` : "(nothing selected)",
+  };
+  // One pass, so a page title or selection containing "{date}" isn't filled again
+  return text.replace(/\{(page|today|date|selection)\}/gi, (_, name: string) => values[name.toLowerCase()]);
 }
 
 // Roam stores a code block as "```lang\n...```" in a single block.
@@ -148,8 +154,18 @@ export function buildSkillRequest(
   vars: SkillVariables,
   extra?: string
 ): CopilotRunRequest | null {
-  const display = `Skill: ${skill.name}${extra?.trim() ? ` — ${extra.trim()}` : ""}`;
-  const note = extra?.trim() ? `\n\nThe user added: ${extra.trim()}` : "";
+  const target = vars.block;
+  const display =
+    `Skill: ${skill.name}` +
+    (target ? ` on “${blockSnippet(target.text)}” ((${target.uid}))` : "") +
+    (extra?.trim() ? ` — ${extra.trim()}` : "");
+  // The target block goes in its own tag; aiService reads it for the reply language
+  const note =
+    (target
+      ? `\n\nRun it on block ((${target.uid})) (this is the selection). If you can read the graph, ` +
+        `read it with read_block to include its child blocks. Its text:\n` +
+        `<target-block>\n${target.text}\n</target-block>`
+      : "") + (extra?.trim() ? `\n\nThe user added: ${extra.trim()}` : "");
   if (skill.builtin) {
     // Built-ins are written in English for everyone, so the reply follows the
     // notes' language instead (aiService reads the <builtin-skill> tag)

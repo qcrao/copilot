@@ -1,6 +1,6 @@
 // src/components/ConversationItem.tsx
 import React, { useState } from "react";
-import { Button } from "@blueprintjs/core";
+import { Button, Checkbox } from "@blueprintjs/core";
 import { ConversationMetadata } from "../types";
 
 interface ConversationItemProps {
@@ -9,6 +9,12 @@ interface ConversationItemProps {
   onClick: () => void;
   onDelete: (id: string) => void;
   disabled?: boolean;
+  /** Selection mode: a click toggles the checkbox instead of opening the chat. */
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  /** Where a search matched when it wasn't the title, e.g. "…text…". */
+  matchSnippet?: string;
 }
 
 export const ConversationItem: React.FC<ConversationItemProps> = ({
@@ -16,7 +22,11 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
   isActive,
   onClick,
   onDelete,
-  disabled = false
+  disabled = false,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
+  matchSnippet,
 }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -80,7 +90,9 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
   return (
     <div
       className={`rr-copilot-conversation-item ${isActive ? 'active' : ''} ${disabled ? 'disabled' : ''}`}
-      onClick={disabled ? undefined : onClick}
+      onClick={
+        disabled ? undefined : selectable ? () => onToggleSelect?.(conversation.id) : onClick
+      }
       style={{
         padding: "10px 14px",
         borderRadius: "6px", // Softer corners like Roam
@@ -126,6 +138,16 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     >
       {/* Main content */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        {selectable && (
+          <Checkbox
+            className="rr-copilot-conversation-check"
+            checked={selected}
+            // The row toggles; a second handler here would undo the click
+            onChange={() => undefined}
+            tabIndex={-1}
+            aria-label={`Select ${conversation.title}`}
+          />
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
             style={{
@@ -153,11 +175,12 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
           >
             {formatDate(conversation.lastUpdated)}
           </div>
+          {matchSnippet && <div className="rr-copilot-conversation-match">{matchSnippet}</div>}
           
         </div>
 
         {/* Delete button */}
-        {!showDeleteConfirm ? (
+        {selectable ? null : !showDeleteConfirm ? (
           <Button
             minimal
             small

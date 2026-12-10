@@ -26,6 +26,27 @@ export function takePendingCopilotRun(): CopilotRunRequest | null {
   return request;
 }
 
+export const COPILOT_SKILL_PICK_EVENT = "rr-copilot-skill-pick";
+
+export interface SkillTarget {
+  uid: string;
+  text: string;
+}
+
+let pendingSkillPick: { target: SkillTarget | null } | null = null;
+
+/** Ask the chat to open the skill menu, optionally to run a skill on a block. */
+export function requestSkillPicker(target: SkillTarget | null) {
+  pendingSkillPick = { target };
+  window.dispatchEvent(new Event(COPILOT_SKILL_PICK_EVENT));
+}
+
+export function takePendingSkillPick(): { target: SkillTarget | null } | null {
+  const request = pendingSkillPick;
+  pendingSkillPick = null;
+  return request;
+}
+
 export interface BlockAction {
   id: string;
   label: string;

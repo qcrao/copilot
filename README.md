@@ -42,6 +42,7 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 - **Built-in skills** - Meeting notes, Plan next actions, Find connections, Reflect, Brainstorm, Research questions. They search your graph and can propose blocks to write back, which you review before anything changes
 - **Your own skills** - A skill is just a Roam page under `Copilot/Skills/`: write what you want done, run it from the home screen or with `/`
 - **Customize a built-in** - Copy it to an editable page and change it in Roam
+- **Run a skill on a block** - Right-click a bullet → Extensions → "Copilot: Run skill…" and pick a skill; the block is what the skill works on
 - **Coming from custom templates?** They turn into skill pages in one click; the old templates are hidden, not deleted
 
 ## 🚀 Quick Start
@@ -125,7 +126,7 @@ curl -fsSL https://public.qcrao.com/rr-copilot/cleanup_ollama_cors.sh | bash
 ### Chat Interface
 
 - **🔄 Auto-Context** - Your current page content is automatically included
-- **📚 Chat History** - Access previous conversations from the sidebar
+- **📚 Chat History** - Search titles and message text, and clean up in bulk (pick conversations, or everything not updated in 30 or 90 days)
 - **➕ New Conversations** - Start fresh chats anytime
 - **🔽 Minimize/Expand** - Keep it out of the way when not needed
 

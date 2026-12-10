@@ -1,7 +1,6 @@
 // src/services/conversationService.ts
 import { 
   ConversationMetadata, 
-  ConversationSettings, 
   ChatMessage,
   PageContext,
   PreservedContext
@@ -12,14 +11,6 @@ export class ConversationService {
   private static readonly MAIN_PAGE_TITLE = "Roam Copilot Conversations";
   private static readonly DATA_PAGE_PREFIX = "Roam Copilot Data";
   
-  private static readonly DEFAULT_SETTINGS: ConversationSettings = {
-    maxConversations: 50,
-    maxMessagesPerConversation: 100,
-    autoCleanup: true,
-    compressionThreshold: 1000,
-    maxAge: 30 // days
-  };
-
   /**
    * Generate unique conversation ID
    */
@@ -372,9 +363,7 @@ export class ConversationService {
       // Save metadata and messages
       await this.saveConversationMetadata(metadata, mainPageUid);
       await this.saveMessagesToDataPage(messages, dataPageUid);
-      
-      // Auto cleanup if needed
-      await this.autoCleanup();
+
 
       console.log("Saved new conversation:", conversationId);
       return conversationId;
@@ -464,42 +453,6 @@ export class ConversationService {
   }
 
   /**
-   * Auto cleanup old conversations
-   */
-  private static async autoCleanup(): Promise<void> {
-    try {
-      const conversations = await this.loadConversations();
-      const settings = this.DEFAULT_SETTINGS;
-      
-      if (!settings.autoCleanup) return;
-
-      const now = new Date();
-      const maxAgeMs = settings.maxAge * 24 * 60 * 60 * 1000;
-      
-      // Find conversations to delete
-      const conversationsToDelete = conversations.filter((conv, index) => {
-        const age = now.getTime() - new Date(conv.createdAt).getTime();
-        const isOld = age > maxAgeMs;
-        const exceedsLimit = index >= settings.maxConversations;
-        const hasMinimalContent = conv.messageCount < 3;
-        
-        return isOld || exceedsLimit || (hasMinimalContent && index > 10);
-      });
-
-      // Delete old conversations
-      for (const conv of conversationsToDelete) {
-        await this.deleteConversation(conv.id);
-      }
-
-      if (conversationsToDelete.length > 0) {
-        console.log("Auto cleanup: deleted", conversationsToDelete.length, "conversations");
-      }
-    } catch (error) {
-      console.error("Error during auto cleanup:", error);
-    }
-  }
-
-  /**
    * Helper: Get page blocks
    */
   private static async getPageBlocks(pageUid: string): Promise<any[]> {
@@ -579,22 +532,73 @@ export class ConversationService {
   }
 
   /**
-   * Delete all conversations
+   * Message text of every saved conversation, lower-cased, keyed by id, for
+   * full-text search in the list. One query over all data pages; only message
+   * content is indexed (not the JSON keys around it).
    */
-  static async deleteAllConversations(): Promise<void> {
+  static loadSearchIndex(): Map<string, string> {
+    const index = new Map<string, string>();
     try {
-      const conversations = await this.loadConversations();
-      
-      // Delete each conversation
-      for (const conversation of conversations) {
-        await this.deleteConversation(conversation.id);
+      const prefix = `${this.DATA_PAGE_PREFIX}/`;
+      const rows = window.roamAlphaAPI.q(
+        `[:find ?title ?string
+          :in $ ?prefix
+          :where
+          [?page :node/title ?title]
+          [(clojure.string/starts-with? ?title ?prefix)]
+          [?page :block/children ?block]
+          [?block :block/string ?string]]`,
+        prefix
+      ) as unknown as Array<[string, string]>;
+      for (const [title, text] of rows || []) {
+        const match = text.match(/```json\n([\s\S]*?)\n```/);
+        if (!match) continue;
+        let content = "";
+        try {
+          const message = JSON.parse(match[1]);
+          content = typeof message?.content === "string" ? message.content : "";
+        } catch {
+          continue;
+        }
+        if (!content) continue;
+        const id = title.slice(prefix.length);
+        index.set(id, `${index.get(id) || ""}\n${content.toLowerCase()}`);
       }
-
-      console.log("Deleted all conversations:", conversations.length);
     } catch (error) {
-      console.error("Error deleting all conversations:", error);
-      throw error;
+      console.warn("Could not build conversation search index:", error);
     }
+    return index;
   }
 
+  /**
+   * Delete several conversations: their data pages, then their metadata blocks
+   * in one pass over the list page. Returns how many were deleted.
+   */
+  static async deleteConversations(ids: string[]): Promise<number> {
+    const wanted = new Set(ids);
+    if (wanted.size === 0) return 0;
+    for (const id of wanted) {
+      const pageUid = window.roamAlphaAPI.q(
+        `[:find ?uid . :in $ ?title :where [?page :node/title ?title] [?page :block/uid ?uid]]`,
+        `${this.DATA_PAGE_PREFIX}/${id}`
+      ) as unknown as string | null;
+      if (pageUid) await window.roamAlphaAPI.deletePage({ page: { uid: pageUid } });
+    }
+    const mainPageUid = await this.ensureMainPageExists();
+    let deleted = 0;
+    for (const block of await this.getPageBlocks(mainPageUid)) {
+      const match = block.string.match(/```json\n([\s\S]*?)\n```/);
+      let id: string | undefined;
+      try {
+        id = match ? JSON.parse(match[1])?.id : undefined;
+      } catch {
+        id = undefined;
+      }
+      if (id && wanted.has(id)) {
+        await window.roamAlphaAPI.deleteBlock({ block: { uid: block.uid } });
+        deleted++;
+      }
+    }
+    return deleted;
+  }
 }
