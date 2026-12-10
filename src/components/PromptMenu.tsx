@@ -62,13 +62,13 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
           left: position.left,
           zIndex: 999999, // Higher z-index to ensure it's above everything
           minWidth: '300px',
-          backgroundColor: '#ffffff',
-          border: '1px solid #e1e4e8',
+          backgroundColor: 'var(--rc-bg, #ffffff)',
+          border: '1px solid var(--rc-border, #e1e4e8)',
           borderRadius: '8px',
           boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
           fontSize: '14px',
           padding: '12px',
-          color: '#586069'
+          color: 'var(--rc-text-muted, #586069)'
         }}
       >
         No prompts found{filter ? ` for "${filter}"` : ''}
@@ -109,8 +109,8 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
         maxWidth: '400px',
         maxHeight: '300px',
         overflowY: 'auto',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e1e4e8',
+        backgroundColor: 'var(--rc-bg, #ffffff)',
+        border: '1px solid var(--rc-border, #e1e4e8)',
         borderRadius: '8px',
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
         fontSize: '14px',
@@ -120,14 +120,14 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
       {/* Header */}
       <div style={{
         padding: '8px 12px',
-        borderBottom: '1px solid #e1e4e8',
-        backgroundColor: '#f6f8fa',
+        borderBottom: '1px solid var(--rc-border, #e1e4e8)',
+        backgroundColor: 'var(--rc-bg-subtle, #f6f8fa)',
         fontSize: '12px',
-        color: '#586069',
+        color: 'var(--rc-text-muted, #586069)',
         fontWeight: '600'
       }}>
         {filter ? `Prompts matching "${filter}"` : 'Select a prompt template'}
-        <span style={{ float: 'right', color: '#8e9297' }}>
+        <span style={{ float: 'right', color: 'var(--rc-text-faint, #8e9297)' }}>
           {prompts.length} result{prompts.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -142,8 +142,8 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
             style={{
               padding: '10px 12px',
               cursor: 'pointer',
-              borderBottom: index < prompts.length - 1 ? '1px solid #f1f3f4' : 'none',
-              backgroundColor: index === selectedIndex ? '#f1f3f4' : 'transparent',
+              borderBottom: index < prompts.length - 1 ? '1px solid var(--rc-border, #f1f3f4)' : 'none',
+              backgroundColor: index === selectedIndex ? 'var(--rc-bg-muted, #f1f3f4)' : 'transparent',
               display: 'flex',
               alignItems: 'flex-start',
               transition: 'background-color 0.1s ease'
@@ -158,14 +158,14 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{
                 fontWeight: '600',
-                color: '#24292e',
+                color: 'var(--rc-text, #24292e)',
                 marginBottom: '2px',
                 lineHeight: '1.2'
               }}>
                 {highlightMatch(prompt.title, filter)}
               </div>
               <div style={{
-                color: '#586069',
+                color: 'var(--rc-text-muted, #586069)',
                 fontSize: '12px',
                 lineHeight: '1.3',
                 overflow: 'hidden',
@@ -182,7 +182,7 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
             {/* Keyboard hint */}
             {index === selectedIndex && (
               <div style={{
-                color: '#8e9297',
+                color: 'var(--rc-text-faint, #8e9297)',
                 fontSize: '10px',
                 alignSelf: 'center',
                 flexShrink: 0
@@ -197,10 +197,10 @@ export const PromptMenu: React.FC<PromptMenuProps> = ({
       {/* Footer */}
       <div style={{
         padding: '6px 12px',
-        borderTop: '1px solid #e1e4e8',
-        backgroundColor: '#f6f8fa',
+        borderTop: '1px solid var(--rc-border, #e1e4e8)',
+        backgroundColor: 'var(--rc-bg-subtle, #f6f8fa)',
         fontSize: '10px',
-        color: '#8e9297',
+        color: 'var(--rc-text-faint, #8e9297)',
         textAlign: 'center'
       }}>
         ↑↓ navigate • ⏎ select • esc cancel

@@ -17,6 +17,7 @@ import { composeUnifiedContext } from "../services/contextComposer";
 import { multiProviderSettings } from "../settings";
 import { AI_PROVIDERS, AgentStep, WriteProposal, inferProviderFromModel } from "../types";
 import { applyProposal, undoProposal } from "../services/writeTools";
+import { COPILOT_RUN_EVENT, takePendingCopilotRun } from "../services/blockActions";
 import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
@@ -652,7 +653,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
   const handleSendMessage = async (
     messageInput: string | any,
-    templateInfo?: { id: string; prompt: string }
+    templateInfo?: { id: string; prompt: string },
+    options?: { display?: string }
   ) => {
     if (state.isLoading) return;
     preservedMentionContextVersionRef.current = null;
@@ -662,9 +664,10 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
 
     // Handle both string input (legacy) and editor JSON
     if (typeof messageInput === "string") {
-      userMessage = messageInput.trim();
-      if (!userMessage) return;
-      finalUserMessage = userMessage;
+      finalUserMessage = messageInput.trim();
+      if (!finalUserMessage) return;
+      // Block actions show a short label in the chat and send the full instruction
+      userMessage = options?.display?.trim() || finalUserMessage;
     } else {
       // Handle TipTap editor JSON
       try {
@@ -710,7 +713,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     let templateRequiresCurrentPage = false;
 
     // Check if we have template info passed directly or from state
-    const currentTemplate = templateInfo || selectedTemplate;
+    // Block actions carry their own instruction; don't apply a selected template to them
+    const currentTemplate = templateInfo || (options?.display ? null : selectedTemplate);
 
     if (currentTemplate) {
       customPrompt = currentTemplate.prompt;
@@ -757,7 +761,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         "Please analyze the current context and provide insights.";
     }
 
-    if (typeof messageInput === "string") {
+    // Block actions don't come from the input box: leave the user's draft alone
+    if (typeof messageInput === "string" && !options?.display) {
       const hasMentionedContext = !!mentionedPageContext;
       chatInputRef.current?.clear({
         preserveMentionedPageContext: hasMentionedContext,
@@ -1451,6 +1456,40 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
     // The model is already updated in the ChatInput component
     // We could add additional logic here if needed
   };
+
+  // Requests from block actions (context menu / command palette). Picked up when
+  // the widget is idle; a request made while a reply streams waits for it.
+  const handleSendMessageRef = useRef(handleSendMessage);
+  handleSendMessageRef.current = handleSendMessage;
+  const isLoadingRef = useRef(state.isLoading);
+  isLoadingRef.current = state.isLoading;
+
+  // Opening the sidebar from a minimized state remounts this component; the
+  // minimized instance must leave the request for the one that replaces it
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
+  const consumePendingRun = useCallback(() => {
+    if (isLoadingRef.current || !isOpenRef.current) return;
+    const request = takePendingCopilotRun();
+    if (!request) return;
+    setShowSetup(false);
+    setShowTemplates(false);
+    handleSendMessageRef.current(request.prompt, undefined, { display: request.display });
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener(COPILOT_RUN_EVENT, consumePendingRun);
+    const timer = setTimeout(consumePendingRun, 0); // a request made before mount
+    return () => {
+      window.removeEventListener(COPILOT_RUN_EVENT, consumePendingRun);
+      clearTimeout(timer);
+    };
+  }, [consumePendingRun]);
+
+  useEffect(() => {
+    if (!state.isLoading) consumePendingRun();
+  }, [state.isLoading, consumePendingRun]);
 
   // Proposal cards: apply / undo / discard. Only these user actions write to the graph.
   const proposalsInFlightRef = useRef<Set<string>>(new Set());
@@ -2378,7 +2417,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
               <span
                 style={{
                   fontSize: "12px",
-                  color: "#666",
+                  color: "var(--rc-text-muted, #666)",
                   marginLeft: "8px",
                   display: "flex",
                   alignItems: "center",
@@ -2448,7 +2487,7 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                       title="Hide prompt templates"
                       style={{
                         backgroundColor: "rgba(255, 255, 255, 0.9)",
-                        border: "1px solid #e1e4e8",
+                        border: "1px solid var(--rc-border, #e1e4e8)",
                       }}
                     />
                   </div>

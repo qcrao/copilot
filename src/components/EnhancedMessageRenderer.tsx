@@ -349,7 +349,7 @@ const BlockReference: React.FC<{
         <div style={{
           padding: '8px 12px',
           fontSize: '12px',
-          color: '#6b7280',
+          color: 'var(--rc-text-muted, #6b7280)',
           fontStyle: 'italic'
         }}>
           Loading block content...
@@ -362,7 +362,7 @@ const BlockReference: React.FC<{
         <div style={{
           padding: '8px 12px',
           fontSize: '12px',
-          color: '#6b7280'
+          color: 'var(--rc-text-muted, #6b7280)'
         }}>
           Block reference invalid
         </div>
@@ -374,7 +374,7 @@ const BlockReference: React.FC<{
         <div style={{
           padding: '8px 12px',
           fontSize: '12px',
-          color: '#6b7280'
+          color: 'var(--rc-text-muted, #6b7280)'
         }}>
           Block content not available
         </div>
@@ -416,13 +416,14 @@ const BlockReference: React.FC<{
       position={Position.TOP}
       interactionKind="hover"
       minimal
+      popoverClassName="rr-copilot-popover"
       hoverOpenDelay={250}
       hoverCloseDelay={200}
     >
       <span
         title={isValidBlock ? 'Click to open, Shift-click to open in sidebar' : undefined}
         style={{
-          color: isValidBlock ? '#215db0' : '#6b7280',
+          color: isValidBlock ? 'var(--rc-link, #215db0)' : 'var(--rc-text-muted, #6b7280)',
           cursor: isValidBlock ? 'pointer' : 'default',
           display: 'inline',
           lineHeight: 'inherit',
@@ -432,11 +433,11 @@ const BlockReference: React.FC<{
         aria-disabled={!isValidBlock}
         onMouseEnter={(e) => {
           if (!isValidBlock) return;
-          e.currentTarget.style.color = '#1a4d96';
+          e.currentTarget.style.color = 'var(--rc-link, #1a4d96)';
           (e.currentTarget as HTMLElement).style.textDecoration = 'underline';
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.color = isValidBlock ? '#215db0' : '#6b7280';
+          e.currentTarget.style.color = isValidBlock ? 'var(--rc-link, #215db0)' : 'var(--rc-text-muted, #6b7280)';
           (e.currentTarget as HTMLElement).style.textDecoration = 'none';
         }}
         onClick={handleClick}
@@ -518,7 +519,7 @@ const PageReference: React.FC<{
   // If page doesn't exist, render as plain text
   if (!isChecking && pageExists === false) {
     return (
-      <span style={{ color: '#393A3D' }} title={`Page not found: ${pageName}`}>
+      <span style={{ color: 'var(--rc-text, #393A3D)' }} title={`Page not found: ${pageName}`}>
         {pageName}
       </span>
     );
@@ -527,7 +528,7 @@ const PageReference: React.FC<{
   // If still checking, show loading state
   if (isChecking) {
     return (
-      <span style={{ color: '#393A3D', fontStyle: 'italic' }}>
+      <span style={{ color: 'var(--rc-text, #393A3D)', fontStyle: 'italic' }}>
         {pageName}
       </span>
     );
@@ -572,7 +573,7 @@ const PageReference: React.FC<{
         <div style={{
           padding: '8px 12px',
           fontSize: '12px',
-          color: '#6b7280',
+          color: 'var(--rc-text-muted, #6b7280)',
           fontStyle: 'italic'
         }}>
           Checking page...
@@ -585,7 +586,7 @@ const PageReference: React.FC<{
         <div style={{
           padding: '8px 12px',
           fontSize: '12px',
-          color: '#6b7280'
+          color: 'var(--rc-text-muted, #6b7280)'
         }}>
           Page not found: {pageName}
         </div>
@@ -598,7 +599,7 @@ const PageReference: React.FC<{
         maxWidth: '300px',
         fontSize: '13px',
         lineHeight: '1.4',
-        color: '#24292f'
+        color: 'var(--rc-text, #24292f)'
       }}>
         <div style={{
           fontWeight: 'bold',
@@ -608,7 +609,7 @@ const PageReference: React.FC<{
         </div>
         <div style={{
           fontSize: '11px',
-          color: '#6b7280'
+          color: 'var(--rc-text-muted, #6b7280)'
         }}>
           Click to navigate to this page
         </div>
@@ -622,12 +623,13 @@ const PageReference: React.FC<{
       position={Position.TOP}
       interactionKind="hover"
       minimal
+      popoverClassName="rr-copilot-popover"
       hoverOpenDelay={300}
       hoverCloseDelay={100}
     >
       <span
         style={{
-          color: '#106ba3',
+          color: 'var(--rc-link, #106ba3)',
           cursor: 'pointer',
           textDecoration: 'none',
           fontWeight: 'normal',
@@ -638,11 +640,11 @@ const PageReference: React.FC<{
           transition: 'color 0.2s ease'
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.color = '#0c5689';
+          e.currentTarget.style.color = 'var(--rc-link, #0c5689)';
           e.currentTarget.style.textDecoration = 'underline';
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.color = '#106ba3';
+          e.currentTarget.style.color = 'var(--rc-link, #106ba3)';
           e.currentTarget.style.textDecoration = 'none';
         }}
         onClick={handleClick}
@@ -792,13 +794,13 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
               return (
                 <code
                   style={{
-                    backgroundColor: '#f6f8fa',
-                    color: '#24292f',
+                    backgroundColor: 'var(--rc-bg-subtle, #f6f8fa)',
+                    color: 'var(--rc-text, #24292f)',
                     padding: '2px 4px',
                     borderRadius: '3px',
                     fontFamily: 'SFMono-Regular, "SF Mono", Monaco, Inconsolata, "Roboto Mono", Consolas, "Droid Sans Mono", monospace',
                     fontSize: '0.85em',
-                    border: '1px solid #d1d9e0'
+                    border: '1px solid var(--rc-border, #d1d9e0)'
                   }}
                   {...rest}
                 >
@@ -810,8 +812,8 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             return (
               <pre
                 style={{
-                  backgroundColor: '#f6f8fa',
-                  color: '#24292f',
+                  backgroundColor: 'var(--rc-bg-subtle, #f6f8fa)',
+                  color: 'var(--rc-text, #24292f)',
                   padding: '16px',
                   borderRadius: '8px',
                   fontFamily: 'SFMono-Regular, "SF Mono", Monaco, Inconsolata, "Roboto Mono", Consolas, "Droid Sans Mono", monospace',
@@ -819,7 +821,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
                   overflow: 'auto',
                   margin: '12px 0',
                   whiteSpace: 'pre',
-                  border: '1px solid #d1d9e0',
+                  border: '1px solid var(--rc-border, #d1d9e0)',
                   lineHeight: '1.45'
                 }}
               >
@@ -904,7 +906,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
                 href={href}
                 onClick={handleLinkClick}
                 style={{
-                  color: '#106ba3',
+                  color: 'var(--rc-link, #106ba3)',
                   textDecoration: 'underline',
                   cursor: 'pointer'
                 }}
@@ -963,7 +965,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h1 style={{ 
               fontSize: '1.4em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '12px 0 6px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h1>
@@ -972,7 +974,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h2 style={{ 
               fontSize: '1.2em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '12px 0 6px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h2>
@@ -981,7 +983,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h3 style={{ 
               fontSize: '1.1em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '12px 0 6px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h3>
@@ -990,7 +992,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h4 style={{ 
               fontSize: '1.05em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '10px 0 5px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h4>
@@ -999,7 +1001,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h5 style={{ 
               fontSize: '1em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '10px 0 5px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h5>
@@ -1008,7 +1010,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <h6 style={{ 
               fontSize: '0.9em', 
               fontWeight: 'bold', 
-              color: '#393A3D',
+              color: 'var(--rc-text, #393A3D)',
               margin: '10px 0 5px 0',
               lineHeight: '1.3'
             }} {...rest}>{children}</h6>
@@ -1088,7 +1090,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
               margin: '12px 0',
               fontSize: '0.9em',
               lineHeight: '1.4',
-              border: '1px solid #e1e5e9',
+              border: '1px solid var(--rc-border, #e1e5e9)',
               borderRadius: '6px',
               overflow: 'hidden'
             }} {...rest}>
@@ -1097,7 +1099,7 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
           ),
 
           thead: ({ children, ...rest }) => (
-            <thead style={{ backgroundColor: '#f6f8fa' }} {...rest}>
+            <thead style={{ backgroundColor: 'var(--rc-bg-subtle, #f6f8fa)' }} {...rest}>
               {children}
             </thead>
           ),
@@ -1107,9 +1109,9 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
               padding: '8px 12px',
               textAlign: 'left',
               fontWeight: '600',
-              color: '#24292f',
-              borderBottom: '2px solid #e1e5e9',
-              borderRight: '1px solid #e1e5e9'
+              color: 'var(--rc-text, #24292f)',
+              borderBottom: '2px solid var(--rc-border, #e1e5e9)',
+              borderRight: '1px solid var(--rc-border, #e1e5e9)'
             }} {...rest}>
               {children}
             </th>
@@ -1118,8 +1120,8 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
           td: ({ children, ...rest }) => (
             <td style={{
               padding: '8px 12px',
-              borderBottom: '1px solid #e1e5e9',
-              borderRight: '1px solid #e1e5e9',
+              borderBottom: '1px solid var(--rc-border, #e1e5e9)',
+              borderRight: '1px solid var(--rc-border, #e1e5e9)',
               verticalAlign: 'top'
             }} {...rest}>
               {children}
@@ -1143,11 +1145,11 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
             <blockquote style={{
               margin: '8px 0',
               padding: '8px 12px',
-              borderLeft: '3px solid #d1d5db',
-              backgroundColor: '#f9fafb',
+              borderLeft: '3px solid var(--rc-border, #d1d5db)',
+              backgroundColor: 'var(--rc-bg-subtle, #f9fafb)',
               fontSize: '0.9em',
               lineHeight: '1.5',
-              color: '#6b7280',
+              color: 'var(--rc-text-muted, #6b7280)',
               fontStyle: 'italic',
               borderRadius: '0 4px 4px 0'
             }} {...rest}>

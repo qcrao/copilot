@@ -316,7 +316,7 @@ export const TemplateForm: React.FC<TemplateFormProps> = ({
             </HTMLSelect>
             <div style={{ marginTop: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
               <Icon icon={formData.icon as any} size={16} style={{ color: formData.color }} />
-              <span style={{ fontSize: "12px", color: "#5c7080" }}>Preview</span>
+              <span style={{ fontSize: "12px", color: "var(--rc-text-muted, #5c7080)" }}>Preview</span>
             </div>
           </FormGroup>
 
@@ -331,7 +331,7 @@ export const TemplateForm: React.FC<TemplateFormProps> = ({
                     width: "24px",
                     height: "24px",
                     backgroundColor: color,
-                    border: formData.color === color ? "2px solid #137cbd" : "1px solid #d8e1e8",
+                    border: formData.color === color ? "2px solid #137cbd" : "1px solid var(--rc-border, #d8e1e8)",
                     borderRadius: "4px",
                     cursor: "pointer",
                   }}
@@ -343,7 +343,7 @@ export const TemplateForm: React.FC<TemplateFormProps> = ({
         </div>
 
         <FormGroup label="Context">
-          <div style={{ padding: "8px", backgroundColor: "#f6f8fa", borderRadius: "4px", fontSize: "12px", color: "#586069" }}>
+          <div style={{ padding: "8px", backgroundColor: "var(--rc-bg-subtle, #f6f8fa)", borderRadius: "4px", fontSize: "12px", color: "var(--rc-text-muted, #586069)" }}>
             <Icon icon="document" size={12} style={{ marginRight: "6px" }} />
             Current Page
           </div>
@@ -360,13 +360,13 @@ export const TemplateForm: React.FC<TemplateFormProps> = ({
             intent={errors.prompt ? "danger" : "none"}
           />
           {errors.prompt && <div style={{ color: "#db3737", fontSize: "12px", marginTop: "4px" }}>{errors.prompt}</div>}
-          <div style={{ fontSize: "11px", color: "#5c7080", marginTop: "4px" }}>
+          <div style={{ fontSize: "11px", color: "var(--rc-text-muted, #5c7080)", marginTop: "4px" }}>
             Context will be automatically included when the template is used.
           </div>
         </FormGroup>
       </div>
 
-      <div style={{ padding: "20px", borderTop: "1px solid #d8e1e8", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+      <div style={{ padding: "20px", borderTop: "1px solid var(--rc-border, #d8e1e8)", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
         <Button onClick={onClose}>
           Cancel
         </Button>

@@ -85,8 +85,8 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         padding: "10px 14px",
         borderRadius: "6px", // Softer corners like Roam
         cursor: disabled ? "not-allowed" : "pointer",
-        backgroundColor: isActive ? "#ffffff" : "transparent",
-        border: isActive ? "1px solid #d1d9e0" : "1px solid transparent", 
+        backgroundColor: isActive ? "var(--rc-bg, #ffffff)" : "transparent",
+        border: isActive ? "1px solid var(--rc-border, #d1d9e0)" : "1px solid transparent", 
         borderLeft: isActive ? "3px solid #5c7cfa" : "3px solid transparent", // Blue accent for active state
         margin: "2px 6px", // Better spacing
         transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)", // Smoother easing
@@ -100,9 +100,9 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
       onMouseEnter={(e) => {
         if (disabled) return;
         if (!isActive) {
-          e.currentTarget.style.backgroundColor = "#f8f9fa";
-          e.currentTarget.style.border = "1px solid #e8eaed";
-          e.currentTarget.style.borderLeft = "3px solid #e1e5e9";
+          e.currentTarget.style.backgroundColor = "var(--rc-bg-subtle, #f8f9fa)";
+          e.currentTarget.style.border = "1px solid var(--rc-border, #e8eaed)";
+          e.currentTarget.style.borderLeft = "3px solid var(--rc-border-strong, #e1e5e9)";
         }
         // Show delete button on hover
         const deleteBtn = e.currentTarget.querySelector('button[title="Delete conversation"]') as HTMLElement;
@@ -131,7 +131,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             style={{
               fontSize: "13px",
               fontWeight: isActive ? "500" : "400", // Softer weight
-              color: isActive ? "#202124" : "#5f6368", // More subtle color hierarchy
+              color: isActive ? "var(--rc-text, #202124)" : "var(--rc-text-muted, #5f6368)", // More subtle color hierarchy
               lineHeight: "1.4",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -146,7 +146,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
           <div
             style={{
               fontSize: "11px",
-              color: "#9aa0a6",
+              color: "var(--rc-text-faint, #9aa0a6)",
               marginTop: "2px",
               fontWeight: "400",
             }}
@@ -166,7 +166,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             style={{
               minWidth: "20px",
               minHeight: "20px",
-              color: "#9ca3af",
+              color: "var(--rc-text-faint, #9ca3af)",
               opacity: 0.0,
               marginLeft: "8px",
               transition: "opacity 0.2s ease"
@@ -177,7 +177,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.opacity = "0.0";
-              e.currentTarget.style.color = "#9ca3af";
+              e.currentTarget.style.color = "var(--rc-text-faint, #9ca3af)";
             }}
             title="Delete conversation"
           />
@@ -212,7 +212,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
               style={{
                 minWidth: "20px",
                 minHeight: "20px",
-                color: "#666"
+                color: "var(--rc-text-muted, #666)"
               }}
               title="Cancel"
             />
@@ -228,8 +228,8 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
               key={index}
               style={{
                 fontSize: "10px",
-                color: "#393a3d",
-                backgroundColor: "#f0f0f0",
+                color: "var(--rc-text, #393a3d)",
+                backgroundColor: "var(--rc-bg-muted, #f0f0f0)",
                 padding: "2px 6px",
                 borderRadius: "8px",
                 fontWeight: "400"
@@ -242,7 +242,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             <span
               style={{
                 fontSize: "10px",
-                color: "#999",
+                color: "var(--rc-text-faint, #999)",
                 fontWeight: "400"
               }}
             >

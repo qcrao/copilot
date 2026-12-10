@@ -180,11 +180,12 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Manage Templates"
+      className="rr-copilot-dialog"
       style={{ width: "600px" }}
     >
       <div style={{ padding: "20px" }}>
         <div style={{ marginBottom: "20px", textAlign: "center" }}>
-          <p style={{ marginBottom: "10px", color: "#5c7080" }}>
+          <p style={{ marginBottom: "10px", color: "var(--rc-text-muted, #5c7080)" }}>
             Manage your prompt templates. Hide/show templates or create your own custom ones.
           </p>
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "20px" }}>
@@ -222,7 +223,7 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                   fontSize: "14px",
                   fontWeight: "600",
                   marginBottom: "12px",
-                  color: "#394b59",
+                  color: "var(--rc-text, #394b59)",
                   textTransform: "uppercase",
                   letterSpacing: "0.5px",
                 }}
@@ -241,8 +242,8 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         display: "flex",
                         alignItems: "center",
                         padding: "10px 12px",
-                        border: "2px dashed #d8e1e8",
-                        backgroundColor: isHidden ? "#f5f8fa" : "#fafbfc",
+                        border: "2px dashed var(--rc-border, #d8e1e8)",
+                        backgroundColor: isHidden ? "var(--rc-bg-subtle, #f5f8fa)" : "var(--rc-bg-subtle, #fafbfc)",
                         borderRadius: "6px",
                         marginBottom: "4px",
                       }}
@@ -252,7 +253,7 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         size={16}
                         style={{ 
                           marginRight: "12px", 
-                          color: isHidden ? "#8a9ba8" : template.color 
+                          color: isHidden ? "var(--rc-text-faint, #8a9ba8)" : template.color 
                         }}
                       />
                       
@@ -260,12 +261,12 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         <div style={{ 
                           fontWeight: "500", 
                           marginBottom: "2px",
-                          color: isHidden ? "#8a9ba8" : "#182026"
+                          color: isHidden ? "var(--rc-text-faint, #8a9ba8)" : "var(--rc-text, #182026)"
                         }}>
                           {template.title}
                           <span style={{ 
                             fontSize: "10px", 
-                            color: "#137cbd", 
+                            color: "var(--rc-link, #137cbd)", 
                             marginLeft: "8px",
                             fontWeight: "400"
                           }}>
@@ -274,7 +275,7 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         </div>
                         <div style={{ 
                           fontSize: "12px", 
-                          color: isHidden ? "#a7b6c2" : "#5c7080",
+                          color: isHidden ? "var(--rc-text-faint, #a7b6c2)" : "var(--rc-text-muted, #5c7080)",
                           opacity: isHidden ? 0.7 : 1
                         }}>
                           {template.description}
@@ -323,8 +324,8 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         display: "flex",
                         alignItems: "center",
                         padding: "10px 12px",
-                        border: "1px solid #d8e1e8",
-                        backgroundColor: isHidden ? "#f5f8fa" : "white",
+                        border: "1px solid var(--rc-border, #d8e1e8)",
+                        backgroundColor: isHidden ? "var(--rc-bg-subtle, #f5f8fa)" : "var(--rc-bg, white)",
                         borderRadius: "6px",
                         marginBottom: "4px",
                       }}
@@ -334,7 +335,7 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         size={16}
                         style={{ 
                           marginRight: "12px", 
-                          color: isHidden ? "#8a9ba8" : template.color 
+                          color: isHidden ? "var(--rc-text-faint, #8a9ba8)" : template.color 
                         }}
                       />
                       
@@ -342,12 +343,12 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         <div style={{ 
                           fontWeight: "500", 
                           marginBottom: "2px",
-                          color: isHidden ? "#8a9ba8" : "#182026"
+                          color: isHidden ? "var(--rc-text-faint, #8a9ba8)" : "var(--rc-text, #182026)"
                         }}>
                           {template.title}
                           <span style={{ 
                             fontSize: "10px", 
-                            color: "#8a9ba8", 
+                            color: "var(--rc-text-faint, #8a9ba8)", 
                             marginLeft: "8px",
                             fontWeight: "400"
                           }}>
@@ -356,7 +357,7 @@ export const TemplateManagement: React.FC<TemplateManagementProps> = ({
                         </div>
                         <div style={{ 
                           fontSize: "12px", 
-                          color: isHidden ? "#a7b6c2" : "#5c7080",
+                          color: isHidden ? "var(--rc-text-faint, #a7b6c2)" : "var(--rc-text-muted, #5c7080)",
                           opacity: isHidden ? 0.7 : 1
                         }}>
                           {template.description}

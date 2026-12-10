@@ -2,7 +2,16 @@
 // Shows the graph lookups behind an answer as a small outline, in Roam's own
 // bullet-and-thread style. Expanded while the answer streams, collapsed after.
 import React, { useState } from "react";
+import { blockSnippet, getBlockText } from "../services/blockActions";
 import { AgentStep } from "../types";
+
+/** "((uid))" locations read better as a quote of the block. */
+function describeLocation(location: string): string {
+  const uid = location.match(/^\(\(([^()\s]+)\)\)$/)?.[1];
+  if (!uid) return location;
+  const text = getBlockText(uid);
+  return text ? `“${blockSnippet(text)}”` : "a block";
+}
 
 interface AgentTraceProps {
   steps: AgentStep[];
@@ -71,7 +80,7 @@ function describe(step: AgentStep): React.ReactNode {
       return (
         <>
           <span className="rr-copilot-trace-verb">Drafted blocks for</span>{" "}
-          {!location || location.toLowerCase() === "today" ? "today's note" : location}
+          {!location || location.toLowerCase() === "today" ? "today's note" : describeLocation(location)}
         </>
       );
     }

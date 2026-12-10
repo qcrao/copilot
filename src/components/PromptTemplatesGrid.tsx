@@ -152,12 +152,12 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
         <Icon
           icon="lightbulb"
           size={32}
-          style={{ opacity: 0.6, marginBottom: "12px", color: "#666" }}
+          style={{ opacity: 0.6, marginBottom: "12px", color: "var(--rc-text-muted, #666)" }}
         />
         <p
           style={{
             fontSize: "14px",
-            color: "#666",
+            color: "var(--rc-text-muted, #666)",
             margin: 0,
             lineHeight: "1.5",
           }}
@@ -186,10 +186,10 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
         <div style={{ 
           textAlign: "center", 
           padding: "40px 20px",
-          color: "#666",
-          backgroundColor: "#f9f9f9",
+          color: "var(--rc-text-muted, #666)",
+          backgroundColor: "var(--rc-bg-subtle, #f9f9f9)",
           borderRadius: "8px",
-          border: "1px solid #e5e7eb",
+          border: "1px solid var(--rc-border, #e5e7eb)",
           position: "relative"
         }}>
           <Button
@@ -223,7 +223,7 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
               fontSize: "16px",
               fontWeight: "600",
               marginBottom: "12px",
-              color: "#393a3d",
+              color: "var(--rc-text, #393a3d)",
               textTransform: "capitalize",
             }}
           >

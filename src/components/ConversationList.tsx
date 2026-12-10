@@ -168,9 +168,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         top: "0",
         bottom: "0",
         width: "280px",
-        backgroundColor: "#fbfcfd", // Softer background like Roam sidebars
-        borderLeft: "1px solid #e1e5e9", // Add left border to separate from Roam
-        borderRight: "1px solid #e1e5e9", // Match the content-wrapper border color
+        backgroundColor: "var(--rc-bg-subtle, #fbfcfd)", // Softer background like Roam sidebars
+        borderLeft: "1px solid var(--rc-border, #e1e5e9)", // Add left border to separate from Roam
+        borderRight: "1px solid var(--rc-border, #e1e5e9)", // Match the content-wrapper border color
         display: "flex",
         flexDirection: "column",
         zIndex: 1001,
@@ -184,8 +184,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         style={{
           height: "45px", // Match main copilot header height
           padding: "0 16px",
-          borderBottom: "1px solid #e8eaed", // More subtle divider
-          backgroundColor: "#f1f3f4", // Match Roam's subtle header background
+          borderBottom: "1px solid var(--rc-border, #e8eaed)", // More subtle divider
+          backgroundColor: "var(--rc-bg-muted, #f1f3f4)", // Match Roam's subtle header background
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -198,7 +198,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             style={{
               fontSize: "13px",
               fontWeight: "500",
-              color: "#5c7080",
+              color: "var(--rc-text-muted, #5c7080)",
               letterSpacing: "0.3px",
             }}
           >
@@ -222,7 +222,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             disabled={isRefreshing}
             className={isRefreshing ? "rr-copilot-refresh-spinning" : ""}
             style={{
-              color: refreshSuccess ? "#0f9960" : "#393a3d",
+              color: refreshSuccess ? "#0f9960" : "var(--rc-text, #393a3d)",
               transition: "color 0.2s ease",
             }}
           />
@@ -233,7 +233,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               icon="trash"
               onClick={handleDeleteAll}
               title="Delete All Conversations"
-              style={{ color: "#5c7080" }}
+              style={{ color: "var(--rc-text-muted, #5c7080)" }}
             />
           )}
           {showDeleteConfirm && (
@@ -262,7 +262,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                 style={{
                   minWidth: "20px",
                   minHeight: "20px",
-                  color: "#666",
+                  color: "var(--rc-text-muted, #666)",
                 }}
                 title="Cancel"
               />
@@ -274,13 +274,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             icon="chevron-left"
             onClick={onToggle}
             title="Hide Chat List"
-            style={{ color: "#5c7080" }}
+            style={{ color: "var(--rc-text-muted, #5c7080)" }}
           />
         </div>
       </div>
 
       {/* Search */}
-      <div style={{ padding: "10px 16px", backgroundColor: "#fbfcfd" }}>
+      <div style={{ padding: "10px 16px", backgroundColor: "var(--rc-bg-subtle, #fbfcfd)" }}>
         <InputGroup
           placeholder="Search conversations..."
           value={state.searchQuery}
@@ -316,7 +316,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           <div
             style={{
               textAlign: "center",
-              color: "#666",
+              color: "var(--rc-text-muted, #666)",
               fontSize: "13px",
               padding: "40px 20px",
               lineHeight: "1.5",
@@ -365,10 +365,10 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       <div
         style={{
           padding: "10px 16px",
-          borderTop: "1px solid #e8eaed",
-          backgroundColor: "#f1f3f4",
+          borderTop: "1px solid var(--rc-border, #e8eaed)",
+          backgroundColor: "var(--rc-bg-muted, #f1f3f4)",
           fontSize: "11px",
-          color: "#5c7080",
+          color: "var(--rc-text-muted, #5c7080)",
           textAlign: "center",
           fontWeight: "400",
         }}

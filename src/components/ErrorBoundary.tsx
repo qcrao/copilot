@@ -65,13 +65,13 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           padding: '20px',
           border: '1px solid #ff6b6b',
           borderRadius: '8px',
-          backgroundColor: '#fff5f5',
+          backgroundColor: 'var(--rc-bg-subtle, #fff5f5)',
           margin: '10px',
           textAlign: 'center'
         }}>
           <Icon icon={IconNames.ERROR} size={24} color="#ff6b6b" style={{ marginBottom: '10px' }} />
           <h3 style={{ color: '#d63031', marginBottom: '10px' }}>Something went wrong</h3>
-          <p style={{ color: '#636e72', marginBottom: '15px' }}>
+          <p style={{ color: 'var(--rc-text-muted, #636e72)', marginBottom: '15px' }}>
             Roam Copilot encountered an unexpected error. This has been logged for investigation.
           </p>
           <Button
@@ -91,7 +91,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 Error Details (Development)
               </summary>
               <pre style={{ 
-                backgroundColor: '#f8f9fa', 
+                backgroundColor: 'var(--rc-bg-subtle, #f8f9fa)', 
                 padding: '10px', 
                 borderRadius: '4px',
                 fontSize: '12px',

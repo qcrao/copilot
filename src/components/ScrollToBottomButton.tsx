@@ -57,8 +57,8 @@ export const ScrollToBottomButton: React.FC<ScrollToBottomButtonProps> = ({
         onClick={onClick}
         title={hasNewMessages ? "New messages • Scroll to bottom" : "Scroll to bottom"}
         style={{
-          backgroundColor: hasNewMessages ? '#393a3d' : 'rgba(255, 255, 255, 0.95)',
-          color: hasNewMessages ? 'white' : '#666',
+          backgroundColor: hasNewMessages ? 'var(--rc-strong, #393a3d)' : 'var(--rc-bg, rgba(255, 255, 255, 0.95))',
+          color: hasNewMessages ? 'var(--rc-on-strong, white)' : 'var(--rc-text-muted, #666)',
           boxShadow: '0 2px 12px rgba(0, 0, 0, 0.15)',
           border: hasNewMessages ? 'none' : '1px solid rgba(0, 0, 0, 0.1)',
           backdropFilter: 'blur(8px)',

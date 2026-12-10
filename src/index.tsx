@@ -5,7 +5,11 @@ import { CopilotWidget } from "./components/CopilotWidget";
 import { CopilotSidebar } from "./components/CopilotSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { loadInitialSettings, initPanelConfig } from "./settings";
-import { loadRoamExtensionCommands } from "./commands";
+import { loadRoamExtensionCommands, loadBlockActionCommands } from "./commands";
+import { watchRoamTheme } from "./utils/theme";
+
+let removeBlockActionCommands: (() => void) | null = null;
+let stopThemeWatch: (() => void) | null = null;
 import "./styles.css";
 
 // Sidebar width management  
@@ -147,8 +151,11 @@ const onload = async ({ extensionAPI }: { extensionAPI: any }) => {
       closeCopilot
     );
 
+    removeBlockActionCommands = loadBlockActionCommands(extensionAPI, openCopilot);
+
     // Create copilot container and render
     createCopilotContainer();
+    stopThemeWatch = watchRoamTheme(() => copilotState.container);
     renderCopilot();
 
     console.log("Roam Copilot loaded successfully!");
@@ -158,6 +165,11 @@ const onload = async ({ extensionAPI }: { extensionAPI: any }) => {
 };
 
 const onunload = () => {
+  removeBlockActionCommands?.();
+  removeBlockActionCommands = null;
+  stopThemeWatch?.();
+  stopThemeWatch = null;
+
   // Clean up
   if (copilotState.root) {
     copilotState.root.unmount();

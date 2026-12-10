@@ -18,6 +18,11 @@ import { createWriteTools, describeProposalOutcome, getWriteToolsGuidance } from
  */
 const TOOL_CAPABLE_PROVIDERS = new Set(["openai", "anthropic", "gemini", "deepseek", "xai"]);
 
+/** Whether answers from this provider can use the graph (and propose) tools. */
+export function graphToolsEnabledFor(providerId: string | undefined): boolean {
+  return multiProviderSettings.graphTools !== false && !!providerId && TOOL_CAPABLE_PROVIDERS.has(providerId);
+}
+
 // Default universal assistant prompt (not shown in template panel)
 const UNIVERSAL_ASSISTANT_PROMPT = `You are an intelligent note assistant designed to help with various knowledge work tasks. Your role is to provide helpful, contextual assistance based on the user's notes and current needs.
 
@@ -113,8 +118,7 @@ export class AIService {
       multiProviderSettings.maxTokens
     );
 
-    const useGraphTools =
-      multiProviderSettings.graphTools !== false && TOOL_CAPABLE_PROVIDERS.has(providerId);
+    const useGraphTools = graphToolsEnabledFor(providerId);
 
     const contextAnalysis = this.analyzeContext(context);
     const systemMessage =
@@ -206,10 +210,17 @@ export class AIService {
     const lastUserMessage = [...conversationHistory]
       .reverse()
       .find((m) => m.role === "user" && m.content.trim())?.content;
+    // Block actions wrap the user's block in <block> tags inside an English
+    // instruction; the block text is what shows the user's language.
+    const quoted = Array.from(userMessage.matchAll(/<block>\n([\s\S]*?)\n<\/block>/g))
+      .map((m) => m[1])
+      .join("\n");
     const userText = [userMessage, customPrompt, lastUserMessage].find(
       (t) => t && t.trim()
     );
-    const detected = userText ? detectScriptLanguage(userText) : undefined;
+    const detected =
+      (quoted.trim() ? detectScriptLanguage(quoted) : undefined) ??
+      (userText ? detectScriptLanguage(userText) : undefined);
 
     if (detected) {
       return `\n\n**LANGUAGE REQUIREMENT:** The user writes in ${detected}. Respond in ${detected}, ` +

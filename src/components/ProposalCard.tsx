@@ -4,6 +4,7 @@
 import React, { useState } from "react";
 import { ProposedBlock, WriteProposal } from "../types";
 import { countBlocks, outlineToText, parseOutline } from "../services/writeTools";
+import { getBlockText } from "../services/blockActions";
 
 export type ProposalAction = "apply" | "undo" | "discard";
 
@@ -87,6 +88,11 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: original, 
         ? "Proposed a change to a block"
         : "Will change a block";
 
+  // Read the parent's current text: another card (e.g. "Break into sub-blocks")
+  // may have rewritten it since this proposal was drafted
+  const parentText =
+    (target?.parentBlockUid && getBlockText(target.parentBlockUid)) || target?.parentBlockText;
+
   return (
     <div className={`rr-copilot-proposal is-${status}`}>
       <div className="rr-copilot-proposal-where">
@@ -97,9 +103,9 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: original, 
             <button type="button" className="rr-copilot-proposal-page" onClick={() => openPage(target.pageTitle)}>
               {target.pageTitle}
             </button>
-            {target.parentBlockText && (
+            {parentText && (
               <span className="rr-copilot-proposal-parent">
-                {" "}› {target.parentBlockText.length > 50 ? `${target.parentBlockText.slice(0, 49)}…` : target.parentBlockText}
+                {" "}› {parentText.length > 50 ? `${parentText.slice(0, 49)}…` : parentText}
               </span>
             )}
             {target.createsPage && pending && <span className="rr-copilot-proposal-tag">new page</span>}

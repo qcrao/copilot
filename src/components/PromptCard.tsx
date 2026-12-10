@@ -19,8 +19,8 @@ export const PromptCard: React.FC<PromptCardProps> = ({
   };
 
   const baseStyle = {
-    backgroundColor: isCustom ? "#fafbfc" : "white",
-    border: isCustom ? "2px dashed #d1d5db" : "1px solid #e5e7eb",
+    backgroundColor: isCustom ? "var(--rc-bg-subtle, #fafbfc)" : "var(--rc-bg, white)",
+    border: isCustom ? "2px dashed var(--rc-border-strong, #d1d5db)" : "1px solid var(--rc-border, #e5e7eb)",
     borderRadius: "6px",
     padding: "12px",
     cursor: "pointer",
@@ -39,19 +39,19 @@ export const PromptCard: React.FC<PromptCardProps> = ({
       style={baseStyle}
       onMouseEnter={(e) => {
         if (isCustom) {
-          e.currentTarget.style.borderColor = "#9ca3af";
-          e.currentTarget.style.backgroundColor = "#f3f4f6";
+          e.currentTarget.style.borderColor = "var(--rc-border-strong, #9ca3af)";
+          e.currentTarget.style.backgroundColor = "var(--rc-bg-subtle, #f3f4f6)";
         } else {
-          e.currentTarget.style.borderColor = "#d1d5db";
+          e.currentTarget.style.borderColor = "var(--rc-border, #d1d5db)";
         }
         e.currentTarget.style.boxShadow = "0 2px 6px rgba(0, 0, 0, 0.1)";
       }}
       onMouseLeave={(e) => {
         if (isCustom) {
-          e.currentTarget.style.borderColor = "#d1d5db";
-          e.currentTarget.style.backgroundColor = "#fafbfc";
+          e.currentTarget.style.borderColor = "var(--rc-border, #d1d5db)";
+          e.currentTarget.style.backgroundColor = "var(--rc-bg-subtle, #fafbfc)";
         } else {
-          e.currentTarget.style.borderColor = "#e5e7eb";
+          e.currentTarget.style.borderColor = "var(--rc-border, #e5e7eb)";
         }
         e.currentTarget.style.boxShadow = "0 1px 3px rgba(0, 0, 0, 0.05)";
       }}
@@ -87,7 +87,7 @@ export const PromptCard: React.FC<PromptCardProps> = ({
             fontSize: "14px",
             fontWeight: "600",
             margin: "0 0 4px 0",
-            color: "#1f2937",
+            color: "var(--rc-text, #1f2937)",
             lineHeight: "1.3",
             display: "flex",
             alignItems: "center",
@@ -121,7 +121,7 @@ export const PromptCard: React.FC<PromptCardProps> = ({
             fontSize: "12px",
             lineHeight: "1.4",
             margin: 0,
-            color: "#6b7280",
+            color: "var(--rc-text-muted, #6b7280)",
             display: "-webkit-box",
             WebkitLineClamp: 1,
             WebkitBoxOrient: "vertical",

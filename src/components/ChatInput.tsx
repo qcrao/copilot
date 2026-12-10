@@ -135,7 +135,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
         dropcursor: false,
       }),
       Dropcursor.configure({
-        color: "#393a3d",
+        color: "var(--rc-text, #393a3d)",
         width: 2,
       }),
       Placeholder.configure({
@@ -225,7 +225,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       setTimeout(() => {
         if (editor.view && editor.view.dom) {
           const dom = editor.view.dom as HTMLElement;
-          dom.style.caretColor = "#393a3d";
+          dom.style.caretColor = "var(--rc-text, #393a3d)";
         }
       }, 0);
     },
@@ -1122,7 +1122,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       // Add focus and blur event listeners to manage caret visibility
       const handleFocus = () => {
         // Ensure caret is visible and force a reflow
-        dom.style.caretColor = "#393a3d";
+        dom.style.caretColor = "var(--rc-text, #393a3d)";
         // Force cursor visibility by briefly setting selection
         setTimeout(() => {
           if (editor && editor.view) {
@@ -1140,7 +1140,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
       const handleMouseDown = () => {
         setTimeout(() => {
           if (editor && editor.view) {
-            dom.style.caretColor = "#393a3d";
+            dom.style.caretColor = "var(--rc-text, #393a3d)";
           }
         }, 0);
       };

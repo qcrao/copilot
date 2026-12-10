@@ -87,10 +87,10 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: 'white',
-          color: '#666',
+          backgroundColor: 'var(--rc-bg, white)',
+          color: 'var(--rc-text-muted, #666)',
           fontSize: '16px',
-          border: '1px solid #e1e4e8'
+          border: '1px solid var(--rc-border, #e1e4e8)'
         }}>
           {loadingModelInfo?.blueprintIcon ? (
             <Icon 
@@ -111,13 +111,15 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
                 borderRadius: '4px'
               }}
               onError={(e) => {
+                const parent = e.currentTarget.parentElement;
+                if (!parent) return;
                 e.currentTarget.style.display = 'none';
-                e.currentTarget.parentElement!.innerHTML = loadingModelInfo.fallbackIcon || '🤖';
-                e.currentTarget.parentElement!.style.color = '#666';
+                parent.innerHTML = loadingModelInfo.fallbackIcon || '🤖';
+                parent.style.color = 'var(--rc-text-muted, #666)';
               }}
             />
           ) : (
-            <span style={{ color: '#666', fontSize: '16px' }}>
+            <span style={{ color: 'var(--rc-text-muted, #666)', fontSize: '16px' }}>
               {loadingModelInfo?.fallbackIcon || '🤖'}
             </span>
           )}
@@ -133,13 +135,13 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
             <span style={{
               fontWeight: '600',
               fontSize: '13px',
-              color: '#333'
+              color: 'var(--rc-text, #333)'
             }}>
               {loadingModelInfo?.name || 'AI Assistant'}
             </span>
             <span style={{
               fontSize: '11px',
-              color: '#666'
+              color: 'var(--rc-text-muted, #666)'
             }}>
               {currentProvider}
             </span>
@@ -151,9 +153,9 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
       <div style={{ marginLeft: '34px', marginRight: '8px' }}>
         <div style={{
           padding: '10px 14px',
-          backgroundColor: '#f1f3f5',
+          backgroundColor: 'var(--rc-bg-muted, #f1f3f5)',
           borderRadius: '6px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--rc-border, #e2e8f0)',
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
@@ -174,7 +176,7 @@ const LoadingIndicator: React.FC<{ currentModel?: string; currentProvider?: stri
           <div style={{ flex: 1 }}>
             <div style={{
               fontSize: '11px',
-              color: '#64748b',
+              color: 'var(--rc-text-muted, #64748b)',
               display: 'flex',
               alignItems: 'center',
               gap: '6px'
@@ -223,7 +225,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: isUser ? '#393a3d' : 'white', // White background for AI model logos
+          backgroundColor: isUser ? '#393a3d' : 'white', // Keep white behind AI model logos in both themes
           color: 'white',
           fontSize: '16px',
           flexShrink: 0,
@@ -241,9 +243,11 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
                   objectFit: 'cover'
                 }}
                 onError={(e) => {
+                  const parent = e.currentTarget.parentElement;
+                  if (!parent) return;
                   // Fallback to emoji if image fails to load
                   e.currentTarget.style.display = 'none';
-                  e.currentTarget.parentElement!.innerHTML = '👤';
+                  parent.innerHTML = '👤';
                 }}
               />
             ) : (
@@ -269,15 +273,17 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
                   borderRadius: '4px' // Subtle rounding for square logos
                 }}
                 onError={(e) => {
+                  const parent = e.currentTarget.parentElement;
+                  if (!parent) return;
                   // Fallback to emoji if image fails to load
                   e.currentTarget.style.display = 'none';
-                  e.currentTarget.parentElement!.innerHTML = modelInfo.fallbackIcon || '🤖';
+                  parent.innerHTML = modelInfo.fallbackIcon || '🤖';
                   // Reset text color for emoji fallback
-                  e.currentTarget.parentElement!.style.color = '#666';
+                  parent.style.color = 'var(--rc-text-muted, #666)';
                 }}
               />
             ) : (
-              <span style={{ color: '#666', fontSize: '16px' }}>
+              <span style={{ color: 'var(--rc-text-muted, #666)', fontSize: '16px' }}>
                 {modelInfo?.fallbackIcon || '🤖'}
               </span>
             )
@@ -294,14 +300,14 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
             <span style={{
               fontWeight: '600',
               fontSize: '13px',
-              color: '#333'
+              color: 'var(--rc-text, #333)'
             }}>
               {isUser ? 'You' : (modelInfo?.name || 'AI Assistant')}
             </span>
             {!isUser && message.modelProvider && (
               <span style={{
                 fontSize: '11px',
-                color: '#666'
+                color: 'var(--rc-text-muted, #666)'
               }}>
                 {getProviderDisplayName(message.modelProvider)}
               </span>
@@ -312,7 +318,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
         {/* Timestamp */}
         <div style={{
           fontSize: '11px',
-          color: '#999',
+          color: 'var(--rc-text-faint, #999)',
           flexShrink: 0
         }}>
           {formatTimestamp(message.timestamp)}
@@ -335,7 +341,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           lineHeight: '1.5', // Tighter line height
           wordBreak: 'break-word',
           marginBottom: '3px', // Reduced spacing
-          color: isUser ? '#374151' : '#374151',
+          color: isUser ? 'var(--rc-text, #374151)' : 'var(--rc-text, #374151)',
           paddingRight: '32px' // Make room for copy button
         }}>
           {!isUser && message.steps && message.steps.length > 0 && (
@@ -378,7 +384,7 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
             onClick={() => onCopyMessage(message.content, index)}
             className="rr-copilot-copy-icon"
             style={{
-              color: "#666",
+              color: "var(--rc-text-muted, #666)",
               cursor: 'pointer',
               fontSize: '14px',
               transition: 'opacity 0.2s ease',

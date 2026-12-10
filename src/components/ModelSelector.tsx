@@ -58,8 +58,8 @@ const CustomOption = (props: any) => {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: modelInfo.isLocal ? "transparent" : "white",
-            border: modelInfo.isLocal ? "none" : "1px solid #e1e4e8",
+            backgroundColor: modelInfo.isLocal ? "transparent" : "white", // Logos are dark; keep them on white in both themes
+            border: modelInfo.isLocal ? "none" : "1px solid var(--rc-border, #e1e4e8)",
             overflow: "hidden",
             flexShrink: 0,
           }}
@@ -83,15 +83,17 @@ const CustomOption = (props: any) => {
                 borderRadius: "1px",
               }}
               onError={(e) => {
+                const parent = e.currentTarget.parentElement;
+                if (!parent) return;
                 e.currentTarget.style.display = "none";
-                e.currentTarget.parentElement!.innerHTML =
+                parent.innerHTML =
                   modelInfo.fallbackIcon || "🤖";
-                e.currentTarget.parentElement!.style.color = "#666";
-                e.currentTarget.parentElement!.style.fontSize = "14px";
+                parent.style.color = "var(--rc-text-muted, #666)";
+                parent.style.fontSize = "14px";
               }}
             />
           ) : (
-            <span style={{ color: "#666", fontSize: "14px" }}>
+            <span style={{ color: "var(--rc-text-muted, #666)", fontSize: "14px" }}>
               {modelInfo.fallbackIcon || "🤖"}
             </span>
           )}
@@ -101,7 +103,7 @@ const CustomOption = (props: any) => {
             style={{
               fontSize: "12px",
               fontWeight: modelInfo.isLocal ? "600" : "500",
-              color: modelInfo.isLocal ? "#2E7D32" : (data.provider === "custom-openai" ? "#6366F1" : "#333"),
+              color: modelInfo.isLocal ? "#2E7D32" : (data.provider === "custom-openai" ? "#6366F1" : "var(--rc-text, #333)"),
             }}
           >
             {getModelDisplayName(data)}
@@ -139,8 +141,8 @@ const CustomSingleValue = (props: any) => {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: modelInfo.isLocal ? "transparent" : "white",
-            border: modelInfo.isLocal ? "none" : "1px solid #e1e4e8",
+            backgroundColor: modelInfo.isLocal ? "transparent" : "white", // Logos are dark; keep them on white in both themes
+            border: modelInfo.isLocal ? "none" : "1px solid var(--rc-border, #e1e4e8)",
             overflow: "hidden",
             flexShrink: 0,
           }}
@@ -164,15 +166,17 @@ const CustomSingleValue = (props: any) => {
                 borderRadius: "1px",
               }}
               onError={(e) => {
+                const parent = e.currentTarget.parentElement;
+                if (!parent) return;
                 e.currentTarget.style.display = "none";
-                e.currentTarget.parentElement!.innerHTML =
+                parent.innerHTML =
                   modelInfo.fallbackIcon || "🤖";
-                e.currentTarget.parentElement!.style.color = "#666";
-                e.currentTarget.parentElement!.style.fontSize = "12px";
+                parent.style.color = "var(--rc-text-muted, #666)";
+                parent.style.fontSize = "12px";
               }}
             />
           ) : (
-            <span style={{ color: "#666", fontSize: "12px" }}>
+            <span style={{ color: "var(--rc-text-muted, #666)", fontSize: "12px" }}>
               {modelInfo.fallbackIcon || "🤖"}
             </span>
           )}
@@ -181,7 +185,7 @@ const CustomSingleValue = (props: any) => {
           style={{
             fontSize: "12px",
             fontWeight: modelInfo.isLocal ? "600" : "500",
-            color: modelInfo.isLocal ? "#2E7D32" : (data.provider === "custom-openai" ? "#6366F1" : "#333"),
+            color: modelInfo.isLocal ? "#2E7D32" : (data.provider === "custom-openai" ? "#6366F1" : "var(--rc-text, #333)"),
           }}
         >
           {getModelDisplayName(data)}
@@ -199,15 +203,15 @@ const customStyles: StylesConfig<ModelOption> = {
     height: "32px",
     fontSize: "12px",
     fontWeight: "500",
-    border: state.isFocused ? "1px solid #393a3d" : "1px solid #d1d5db",
+    border: state.isFocused ? "1px solid var(--rc-text-muted, #393a3d)" : "1px solid var(--rc-border-strong, #d1d5db)",
     borderRadius: "8px",
-    backgroundColor: "white",
+    backgroundColor: "var(--rc-bg, white)",
     boxShadow: "none",
     minWidth: "120px",
     maxWidth: "220px",
     width: "fit-content",
     "&:hover": {
-      borderColor: state.isFocused ? "#393a3d" : "#9ca3af",
+      borderColor: state.isFocused ? "var(--rc-strong, #393a3d)" : "var(--rc-border-strong, #9ca3af)",
     },
   }),
   valueContainer: (provided) => ({
@@ -219,7 +223,7 @@ const customStyles: StylesConfig<ModelOption> = {
   }),
   placeholder: (provided) => ({
     ...provided,
-    color: "#9ca3af",
+    color: "var(--rc-text-faint, #9ca3af)",
     fontSize: "12px",
     fontWeight: "500",
     margin: 0,
@@ -243,7 +247,7 @@ const customStyles: StylesConfig<ModelOption> = {
     zIndex: 99999,
     boxShadow:
       "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-    border: "1px solid #e1e4e8",
+    border: "1px solid var(--rc-border, #e1e4e8)",
     borderRadius: "8px",
     position: "absolute",
     minWidth: "160px",
@@ -256,12 +260,12 @@ const customStyles: StylesConfig<ModelOption> = {
   }),
   option: (provided, state) => ({
     ...provided,
-    backgroundColor: state.isFocused ? "#f8f9fa" : "white",
-    color: "#333",
+    backgroundColor: state.isFocused ? "var(--rc-bg-subtle, #f8f9fa)" : "var(--rc-bg, white)",
+    color: "var(--rc-text, #333)",
     cursor: "pointer",
     padding: "6px 8px",
     "&:hover": {
-      backgroundColor: "#f8f9fa",
+      backgroundColor: "var(--rc-bg-subtle, #f8f9fa)",
     },
   }),
 };

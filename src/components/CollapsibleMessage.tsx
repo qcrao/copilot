@@ -119,24 +119,24 @@ export const CollapsibleMessage: React.FC<CollapsibleMessageProps> = ({
             onClick={() => handleToggleExpanded(true)}
             style={{
               backgroundColor: 'transparent',
-              border: '1px solid #d1d5db',
+              border: '1px solid var(--rc-border, #d1d5db)',
               borderRadius: '4px',
               padding: '4px 8px',
               fontSize: '12px',
-              color: '#6b7280',
+              color: 'var(--rc-text-muted, #6b7280)',
               cursor: 'pointer',
               transition: 'all 0.2s ease',
               fontWeight: '500'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#f3f4f6';
-              e.currentTarget.style.borderColor = '#9ca3af';
-              e.currentTarget.style.color = '#374151';
+              e.currentTarget.style.backgroundColor = 'var(--rc-bg-subtle, #f3f4f6)';
+              e.currentTarget.style.borderColor = 'var(--rc-border-strong, #9ca3af)';
+              e.currentTarget.style.color = 'var(--rc-text, #374151)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.borderColor = '#d1d5db';
-              e.currentTarget.style.color = '#6b7280';
+              e.currentTarget.style.borderColor = 'var(--rc-border, #d1d5db)';
+              e.currentTarget.style.color = 'var(--rc-text-muted, #6b7280)';
             }}
           >
             Show more
@@ -151,24 +151,24 @@ export const CollapsibleMessage: React.FC<CollapsibleMessageProps> = ({
             onClick={() => handleToggleExpanded(false)}
             style={{
               backgroundColor: 'transparent',
-              border: '1px solid #d1d5db',
+              border: '1px solid var(--rc-border, #d1d5db)',
               borderRadius: '4px',
               padding: '4px 8px',
               fontSize: '12px',
-              color: '#6b7280',
+              color: 'var(--rc-text-muted, #6b7280)',
               cursor: 'pointer',
               transition: 'all 0.2s ease',
               fontWeight: '500'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#f3f4f6';
-              e.currentTarget.style.borderColor = '#9ca3af';
-              e.currentTarget.style.color = '#374151';
+              e.currentTarget.style.backgroundColor = 'var(--rc-bg-subtle, #f3f4f6)';
+              e.currentTarget.style.borderColor = 'var(--rc-border-strong, #9ca3af)';
+              e.currentTarget.style.color = 'var(--rc-text, #374151)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.borderColor = '#d1d5db';
-              e.currentTarget.style.color = '#6b7280';
+              e.currentTarget.style.borderColor = 'var(--rc-border, #d1d5db)';
+              e.currentTarget.style.color = 'var(--rc-text-muted, #6b7280)';
             }}
           >
             Show less
