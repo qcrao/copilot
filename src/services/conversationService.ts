@@ -1,7 +1,6 @@
 // src/services/conversationService.ts
 import { 
   ConversationMetadata, 
-  ConversationData, 
   ConversationSettings, 
   ChatMessage,
   PageContext,
@@ -349,20 +348,6 @@ export class ConversationService {
   }
 
   /**
-   * Check if conversation has preserved context
-   */
-  static async hasPreservedContext(conversationId: string): Promise<boolean> {
-    try {
-      const conversations = await this.loadConversations();
-      const conversation = conversations.find(c => c.id === conversationId);
-      return !!conversation?.preservedContext;
-    } catch (error) {
-      console.error('Error checking preserved context:', error);
-      return false;
-    }
-  }
-
-  /**
    * Save new conversation
    */
   static async saveConversation(messages: ChatMessage[], context?: string, pageContext?: PageContext): Promise<string> {
@@ -645,29 +630,4 @@ export class ConversationService {
     }
   }
 
-  /**
-   * Export conversation data
-   */
-  static async exportConversation(conversationId: string): Promise<string> {
-    try {
-      const conversations = await this.loadConversations();
-      const metadata = conversations.find(c => c.id === conversationId);
-      const messages = await this.loadConversationMessages(conversationId, 0, 1000);
-      
-      if (!metadata) {
-        throw new Error("Conversation not found");
-      }
-
-      const exportData: ConversationData = {
-        id: conversationId,
-        messages,
-        metadata
-      };
-
-      return JSON.stringify(exportData, null, 2);
-    } catch (error) {
-      console.error("Error exporting conversation:", error);
-      throw error;
-    }
-  }
 }

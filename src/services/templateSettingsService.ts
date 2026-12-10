@@ -59,11 +59,6 @@ export class TemplateSettingsService {
     }
   }
 
-  static async loadSettings(): Promise<PromptTemplateSettings> {
-    await this.initialize();
-    return this.settings;
-  }
-
   static async saveSettings(settings: PromptTemplateSettings): Promise<void> {
     await this.initialize();
     
@@ -109,11 +104,6 @@ export class TemplateSettingsService {
     await this.saveSettings(currentSettings);
   }
 
-  static async isTemplateHidden(templateId: string): Promise<boolean> {
-    const settings = await this.getSettings();
-    return settings.hiddenTemplates.includes(templateId);
-  }
-
   static async resetToDefaults(): Promise<void> {
     await this.saveSettings({ ...DEFAULT_SETTINGS });
   }
@@ -121,15 +111,6 @@ export class TemplateSettingsService {
   static async getHiddenTemplates(): Promise<string[]> {
     const settings = await this.getSettings();
     return settings.hiddenTemplates;
-  }
-
-  // Legacy synchronous methods for backward compatibility
-  static getSettingsSync(): PromptTemplateSettings {
-    return this.settings;
-  }
-
-  static isTemplateHiddenSync(templateId: string): boolean {
-    return this.settings.hiddenTemplates.includes(templateId);
   }
 
   static getHiddenTemplatesSync(): string[] {

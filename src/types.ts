@@ -10,16 +10,6 @@ export interface AIProvider {
   isLocal?: boolean; // Indicates whether it's a local service
   requiresApiKey?: boolean; // Whether API key is required
   supportsDynamicModels?: boolean; // Whether models can be fetched dynamically
-  supportsTools?: boolean; // Whether the provider supports tool calling
-}
-
-export interface AISettings {
-  provider: string;
-  model: string;
-  apiKey: string;
-  temperature?: number;
-  maxTokens?: number;
-  maxInputTokens?: number;
 }
 
 export interface MultiProviderSettings {
@@ -81,43 +71,6 @@ export interface CopilotState {
   isLoading: boolean;
 }
 
-// getRoamNotes tool interfaces
-export interface RoamNoteContent {
-  type: "page" | "block" | "daily-note" | "referenced-block" | "search-result";
-  title?: string;
-  uid: string;
-  content: string;
-  date?: string;
-  path?: string;
-
-  // Metadata
-  createdTime?: string;
-  lastModified?: string;
-  wordCount?: number;
-  hasChildren?: boolean;
-  referenceCount?: number;
-  tags?: string[];
-  parentPage?: string;
-
-  // Associated data
-  children?: RoamNoteContent[];
-  references?: RoamNoteContent[];
-  backlinks?: RoamNoteContent[];
-}
-
-export interface RoamQueryResult {
-  success: boolean;
-  data: RoamNoteContent[];
-  totalFound: number;
-  executionTime: number;
-  metadata: {
-    queryType: string;
-    dateRange?: string;
-    sourcePage?: string;
-  };
-  warnings?: string[];
-}
-
 // Context preservation interfaces
 export interface PreservedContextItem {
   uid: string;
@@ -164,41 +117,12 @@ export interface ConversationSettings {
   maxAge: number; // Maximum save days
 }
 
-export interface CompressedMessage {
-  id: string;
-  role: "user" | "assistant";
-  summary: string; // Compressed summary
-  originalLength: number;
-  timestamp: Date;
-  isCompressed: boolean;
-}
-
 export interface ConversationListState {
   conversations: ConversationMetadata[];
   currentConversationId: string | null;
   isLoading: boolean;
   searchQuery: string;
   showList: boolean;
-}
-
-// Reference chip interfaces for TipTap editor
-export interface ReferenceChipAttributes {
-  uid: string;
-  preview: string;
-}
-
-export interface ReferenceChipData {
-  uid: string;
-  blockContent: string;
-  children?: RoamBlock[];
-  referencedPages?: RoamPage[];
-}
-
-export interface ExpandedReference {
-  uid: string;
-  content: string;
-  type: "block" | "page";
-  title?: string;
 }
 
 // Prompt Template interfaces
@@ -248,152 +172,103 @@ export interface UniversalSearchResponse {
   executionTime: number;
 }
 
-// Cost-effective models selection, suitable for cost-sensitive Roam extensions
+// Default model lists shown in the model selector. Users can override any
+// provider's list via the "Custom Models" setting. Last reviewed: 2026-12.
+const OPENAI_MODELS = [
+  "gpt-6.2-astra", // Most capable GPT-6.2 model
+  "gpt-6.2-sol", // Balanced GPT-6.2 model
+  "gpt-6.1-terra", // GPT-6.1 Terra
+  "gpt-6-luna", // Fastest, most cost-effective GPT-6 model
+  "gpt-5.2", // Previous generation
+  "gpt-5.1", // Previous generation (retires 2027-04)
+];
+
 export const AI_PROVIDERS: AIProvider[] = [
   {
     id: "openai",
     name: "OpenAI",
-    models: [
-      "gpt-5.2", // Latest GPT-5 flagship model
-      "gpt-5.2-chat-latest", // ChatGPT-tuned GPT-5.2
-      "gpt-5.1", // Previous GPT-5 flagship
-      "gpt-5", // Previous GPT-5 model
-      "gpt-5-mini", // Cost-effective GPT-5 variant
-      "gpt-5-nano", // High-throughput GPT-5 variant
-      "gpt-4.1", // GPT-4.1
-      "gpt-4.1-mini", // GPT-4.1 Mini
-      "gpt-4.1-nano", // GPT-4.1 Nano (fastest)
-      "o3", // Reasoning model
-      "o4-mini", // Reasoning model
-      "o3-mini", // Reasoning model
-      "gpt-4o", // GPT-4o
-      "gpt-4o-mini", // Most cost-effective
-    ],
+    models: OPENAI_MODELS,
     apiKeyUrl: "https://platform.openai.com/api-keys",
     billingUrl: "https://platform.openai.com/usage",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "anthropic",
     name: "Anthropic",
     models: [
-      "claude-opus-4-7", // Latest Opus
-      "claude-sonnet-4-6", // Latest Sonnet
-      "claude-haiku-4-5-20251001", // Latest Haiku
-      "claude-opus-4-1-20250805", // Previous Opus
-      "claude-sonnet-4-20250514", // Previous Sonnet
-      "claude-3-7-sonnet-20250219", // Extended thinking Sonnet
-      "claude-3-5-sonnet-20241022", // Claude 3.5 Sonnet
+      "claude-opus-5-5", // Latest Opus
+      "claude-sonnet-5-5", // Latest Sonnet
+      "claude-haiku-5-5", // Latest Haiku, most cost-effective
+      "claude-fable-5-2", // Most capable (premium pricing)
+      "claude-opus-4-8", // Previous Opus
+      "claude-sonnet-4-6", // Previous Sonnet
+      "claude-haiku-4-5", // Previous Haiku
     ],
     apiKeyUrl: "https://console.anthropic.com/settings/keys",
     billingUrl: "https://console.anthropic.com/settings/billing",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "groq",
     name: "Groq",
     models: [
-      "llama-3.3-70b-versatile", // Best model
-      "llama-3.1-8b-instant", // Most cost-effective
       "openai/gpt-oss-120b", // OpenAI open-weight reasoning model
       "openai/gpt-oss-20b", // Smaller OpenAI open-weight model
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant", // Most cost-effective
     ],
     apiKeyUrl: "https://console.groq.com/keys",
     billingUrl: "https://console.groq.com/settings/billing",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "xai",
     name: "xAI (Grok)",
     models: [
-      "grok-4.3", // Latest flagship model
-      "grok-3", // Advanced reasoning model
-      "grok-3-mini", // Lightweight reasoning model
+      "grok-4.7", // Latest flagship model
+      "grok-4.6",
+      "grok-4.3", // 1M context, lower price
+      "grok-4.20-0309-reasoning",
+      "grok-4.20-0309-non-reasoning",
     ],
     apiKeyUrl: "https://console.x.ai/",
     billingUrl: "https://console.x.ai/",
     requiresApiKey: true,
-    supportsTools: true,
-  },
-  {
-    id: "github",
-    name: "GitHub Models",
-    baseUrl: "https://models.inference.ai.azure.com",
-    models: [
-      "gpt-5", // GPT-5
-      "gpt-5-mini", // GPT-5 Mini
-      "gpt-4o", // GPT-4o
-      "o3-mini", // OpenAI o3-mini reasoning model
-      "Phi-3.5-mini-instruct", // Microsoft Phi-3.5 Mini
-      "Meta-Llama-3.1-8B-Instruct", // Meta Llama 3.1 8B
-    ],
-    apiKeyUrl: "https://github.com/settings/tokens",
-    billingUrl: "https://github.com/settings/billing",
-    requiresApiKey: true,
-    supportsTools: false,
   },
   {
     id: "gemini",
     name: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     models: [
-      "gemini-3-pro-preview", // Latest Gemini 3 Pro preview
-      "gemini-3-flash-preview", // Latest Gemini 3 Flash preview
-      "gemini-2.5-flash", // Fast and efficient
-      "gemini-2.5-pro", // Most capable
-      "gemini-2.5-flash-lite", // Fastest Gemini 2.5 variant
-      "gemini-2.0-flash", // Fast model
-      "gemini-2.0-flash-lite", // Cost-efficient Gemini 2.0 model
+      "gemini-4-carbon", // Strongest reasoning model
+      "gemini-4-neon", // Frontier intelligence, faster
+      "gemini-4-hydrogen", // Fast and efficient everyday model
+      "gemini-3.8-flash", // Previous-generation Flash
+      "gemini-3.5-flash-lite", // Fastest, most cost-effective
     ],
     apiKeyUrl: "https://aistudio.google.com/app/apikey",
     billingUrl: "https://console.cloud.google.com/billing",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "deepseek",
     name: "DeepSeek",
     baseUrl: "https://api.deepseek.com",
     models: [
-      "deepseek-v4-flash", // Latest V4 flash model
-      "deepseek-v4-pro", // Latest V4 pro model
-      "deepseek-chat", // Legacy alias for V4 flash non-thinking mode
-      "deepseek-reasoner", // Legacy alias for V4 flash thinking mode
+      "deepseek-flash", // DeepSeek V4.1 Flash
+      "deepseek-v4-pro", // DeepSeek V4 Pro (thinking by default)
     ],
     apiKeyUrl: "https://platform.deepseek.com/api_keys",
     billingUrl: "https://platform.deepseek.com/usage",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "custom-openai",
     name: "Custom OpenAI",
-    models: [
-      "gpt-5.2",
-      "gpt-5.2-chat-latest",
-      "gpt-5.1",
-      "gpt-5.1-chat-latest",
-      "gpt-5",
-      "gpt-5-mini",
-      "gpt-5-nano",
-      "gpt-4.1",
-      "gpt-4.1-mini",
-      "gpt-4.1-nano",
-      "o3",
-      "o4-mini",
-      "o3-mini",
-      "gpt-4o",
-      "gpt-4o-mini",
-      "gpt-4-turbo",
-      "gpt-3.5-turbo",
-    ],
+    models: OPENAI_MODELS,
     apiKeyUrl: "",
     billingUrl: "",
     requiresApiKey: true,
-    supportsTools: true,
   },
   {
     id: "ollama",
@@ -402,6 +277,22 @@ export const AI_PROVIDERS: AIProvider[] = [
     isLocal: true,
     requiresApiKey: false,
     supportsDynamicModels: true,
-    supportsTools: true, // Native tool calling support
   },
 ];
+
+/**
+ * Best-effort guess of the provider for a model ID that is not in any
+ * provider's model list (e.g. a model saved before the list was updated).
+ * Returns undefined when the model family is unknown.
+ */
+export function inferProviderFromModel(model: string): string | undefined {
+  const m = model.toLowerCase();
+  if (m.includes("gpt-oss")) return "groq";
+  if (m.startsWith("gpt-") || /^o\d/.test(m)) return "openai";
+  if (m.includes("claude")) return "anthropic";
+  if (m.includes("gemini")) return "gemini";
+  if (m.includes("grok")) return "xai";
+  if (m.startsWith("deepseek-")) return "deepseek";
+  if (m.startsWith("llama-")) return "groq";
+  return undefined;
+}

@@ -105,9 +105,8 @@ export const PromptTemplatesGrid: React.FC<PromptTemplatesGridProps> = ({
       let prompt = template.prompt;
 
       // Add language instruction based on user's manual setting
-      const responseLanguage =
-        multiProviderSettings.responseLanguage || "English";
-      if (responseLanguage !== "English") {
+      const responseLanguage = multiProviderSettings.responseLanguage?.trim();
+      if (responseLanguage) {
         prompt += `\n\nIMPORTANT: Please respond in ${responseLanguage}.`;
       }
 

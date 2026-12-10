@@ -6,7 +6,7 @@ import {
   UniversalSearchResult,
   UniversalSearchResponse,
 } from "../types";
-import { LLMUtil } from "../utils/llmUtil";
+import { generateRoamDateFormats } from "../utils/roam/dateFormats";
 import { getModelContextWindow, estimateTokenCount as centralEstimateTokenCount } from "../utils/tokenLimits";
 
 const VERBOSE_ROAM_CONTEXT_LOGS = false;
@@ -145,30 +145,6 @@ export class RoamService {
     } catch (error) {
       console.error("Error getting graph name:", error);
       this.graphNameCache = { value: null, timestamp: Date.now() };
-      return null;
-    }
-  }
-
-  /**
-   * Get user name (using graph name as identifier)
-   */
-  static getUserName(): string | null {
-    try {
-      const graphName = this.getCurrentGraphName();
-      if (!graphName) {
-        return null;
-      }
-
-      // Clean up the graph name for display
-      // Remove any URL encoding but keep original casing
-      let userName = decodeURIComponent(graphName);
-
-      // Only replace underscores and hyphens with spaces, but preserve original casing
-      userName = userName.replace(/[_-]/g, " ");
-
-      return userName;
-    } catch (error) {
-      console.error("Error getting user name:", error);
       return null;
     }
   }
@@ -361,62 +337,6 @@ export class RoamService {
 
   // The getActiveSidebarPageInfo and findMostActiveSidebarWindow methods have been removed
   // as we now include ALL sidebar notes in the context instead of trying to pick one "active" page
-
-  /**
-   * Fallback method to detect active sidebar page from DOM
-   */
-  static async getActiveSidebarPageFromDOM(): Promise<RoamPage | null> {
-    try {
-      debugRoamLog("🔍 Checking DOM for active sidebar page...");
-
-      // Look for the right sidebar
-      const rightSidebar =
-        document.querySelector("#roam-right-sidebar-content") ||
-        document.querySelector(".roam-sidebar-container") ||
-        document.querySelector("[data-testid='right-sidebar']");
-
-      if (!rightSidebar) {
-        debugRoamLog("❌ No right sidebar found in DOM");
-        return null;
-      }
-
-      // Look for all visible page titles in the sidebar
-      const titleElements = rightSidebar.querySelectorAll(".rm-title-display");
-
-      if (titleElements.length > 0) {
-        // Get all visible titles
-        const visibleTitles = Array.from(titleElements).filter((el) => {
-          const rect = el.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0;
-        });
-
-        if (visibleTitles.length > 0) {
-          // Just return the first visible one for fallback,
-          // but the real value is in getSidebarNotes() which gets all of them
-          const firstVisibleTitle = visibleTitles[0];
-          const pageTitle = firstVisibleTitle.textContent?.trim();
-
-          if (pageTitle) {
-            debugRoamLog("🔍 Found fallback sidebar page title:", pageTitle);
-            const page = await this.getPageByTitle(pageTitle);
-            if (page) {
-              debugRoamLog(
-                "✅ Successfully got fallback sidebar page from DOM:",
-                pageTitle
-              );
-              return page;
-            }
-          }
-        }
-      }
-
-      debugRoamLog("❌ No sidebar page titles found in DOM");
-      return null;
-    } catch (error) {
-      console.error("❌ Error getting active sidebar page from DOM:", error);
-      return null;
-    }
-  }
 
   /**
    * Get all blocks for a page
@@ -781,94 +701,6 @@ export class RoamService {
     }
 
     return visibleBlocks;
-  }
-
-  /**
-   * Get selected text if any
-   */
-  static getSelectedText(): string {
-    try {
-      const selection = window.getSelection();
-      if (!selection || selection.rangeCount === 0) {
-        return "";
-      }
-
-      const selectedText = selection.toString().trim();
-      // Limit selection length to prevent memory issues
-      return selectedText.length > 5000
-        ? selectedText.substring(0, 5000) + "..."
-        : selectedText;
-    } catch (error) {
-      console.error("Error getting selected text:", error);
-      return "";
-    }
-  }
-
-  /**
-   * Get current daily note (either today's or the currently opened daily note)
-   */
-  static async getCurrentDailyNote(): Promise<RoamPage | null> {
-    try {
-      // First, check if the current page is already a daily note
-      const currentPage = await this.getCurrentPageInfo();
-      if (currentPage && this.isDailyNotePage(currentPage.title)) {
-        debugRoamLog("Current page is already a daily note:", currentPage.title);
-        return currentPage; // Return the current daily note page
-      }
-
-      // If current page is not a daily note, get today's daily note as fallback
-      const today = new Date();
-      const todayISO = today.toISOString().split("T")[0];
-      const roamDateFormat = LLMUtil.convertToRoamDateFormat(todayISO);
-
-      debugRoamLog("Looking for today's daily note:", roamDateFormat);
-
-      const dateFormats = [
-        roamDateFormat, // Standard Roam format: "July 10th, 2025"
-        todayISO, // yyyy-mm-dd
-        today
-          .toLocaleDateString("en-US", {
-            month: "2-digit",
-            day: "2-digit",
-            year: "numeric",
-          })
-          .replace(/\//g, "-"), // MM-dd-yyyy
-        today.toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        }), // Month dd, yyyy (without ordinal)
-      ];
-
-      for (const format of dateFormats) {
-        debugRoamLog("Trying date format:", format);
-
-        const escapedFormat = format.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-        const query = `
-          [:find ?uid
-           :where
-           [?e :node/title "${escapedFormat}"]
-           [?e :block/uid ?uid]]
-        `;
-
-        const result = window.roamAlphaAPI.q(query);
-        if (result && result.length > 0 && result[0]?.length) {
-          const uid = result[0][0];
-          const blocks = await this.getPageBlocks(uid);
-
-          return {
-            title: roamDateFormat, // Always return in standard Roam format
-            uid,
-            blocks,
-          };
-        }
-      }
-
-      return null;
-    } catch (error) {
-      console.error("Error getting current daily note:", error);
-      return null;
-    }
   }
 
   /**
@@ -1264,37 +1096,6 @@ export class RoamService {
   }
 
   /**
-   * Get linked references for a page
-   */
-  static async getLinkedReferences(pageTitle: string): Promise<RoamBlock[]> {
-    try {
-      debugRoamLog("Getting linked references for:", pageTitle);
-
-      const query = `
-        [:find ?uid ?string
-         :where
-         [?block :block/string ?string]
-         [?block :block/uid ?uid]
-         [(clojure.string/includes? ?string "[[${pageTitle}]]")]]
-      `;
-
-      const result = window.roamAlphaAPI.q(query);
-      debugRoamLog("Linked references result:", result);
-
-      if (!result) return [];
-
-      return result.map(([uid, string]: [string, string]) => ({
-        uid,
-        string: string || "",
-        children: [],
-      }));
-    } catch (error) {
-      console.error("Error getting linked references:", error);
-      return [];
-    }
-  }
-
-  /**
    * Get comprehensive page context for AI
    */
   static async getPageContext(): Promise<PageContext> {
@@ -1397,34 +1198,6 @@ export class RoamService {
     });
 
     return contextResult;
-  }
-
-  /**
-   * Get minimal page context for tool calls (to avoid interference)
-   */
-  static async getToolCallContext(): Promise<PageContext> {
-    debugRoamLog("🎯 Getting minimal context for tool call...");
-
-    // Removed selected text feature to avoid context contamination
-
-    // For debugging: get current page info but don't include it in context
-    const currentPage = await this.getCurrentPageInfo();
-
-    debugRoamLog("🎯 Tool call context summary:", {
-      selectedText: "Removed (feature disabled)",
-      currentPage: currentPage?.title || "None",
-      strategy: "minimal - no context to avoid confusion",
-    });
-
-    // Return ultra-minimal context to avoid AI confusion
-    return {
-      currentPage: undefined, // Explicitly skip to avoid date confusion
-      visibleBlocks: [], // Skip all visible content
-      selectedText: undefined, // Feature removed
-      dailyNote: undefined, // Skip daily note context
-      linkedReferences: [], // Skip all references
-      sidebarNotes: [], // Skip sidebar notes
-    };
   }
 
   /**
@@ -2214,8 +1987,8 @@ export class RoamService {
         return null;
       }
 
-      // Use the improved date format generation from LLMUtil
-      const dateFormats = LLMUtil.generateRoamDateFormats(dateString);
+      // Try every date title format the graph might use
+      const dateFormats = generateRoamDateFormats(dateString);
 
       for (const format of dateFormats) {
         debugRoamLog("Trying date format:", format);
@@ -2253,35 +2026,6 @@ export class RoamService {
     } catch (error) {
       console.error("❌ Error getting notes from date:", error);
       return null;
-    }
-  }
-
-  /**
-   * Get notes from a date range
-   */
-  static async getNotesFromDateRange(
-    startDate: string,
-    endDate: string
-  ): Promise<RoamPage[]> {
-    try {
-      const notes: RoamPage[] = [];
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-
-      const currentDate = new Date(start);
-      while (currentDate <= end) {
-        const dateString = currentDate.toISOString().split("T")[0];
-        const note = await this.getNotesFromDate(dateString);
-        if (note) {
-          notes.push(note);
-        }
-        currentDate.setDate(currentDate.getDate() + 1);
-      }
-
-      return notes;
-    } catch (error) {
-      console.error("Error getting notes from date range:", error);
-      return [];
     }
   }
 
@@ -2650,309 +2394,6 @@ export class RoamService {
       return searchResults;
     } catch (error) {
       console.error("Error in full text search:", error);
-      return [];
-    }
-  }
-
-  /**
-   * Unified query method for getRoamNotes tool
-   */
-  static async queryNotes(params: any): Promise<any> {
-    const startTime = performance.now();
-    const warnings: string[] = [];
-    let notes: any[] = [];
-    let queryType = "unknown";
-
-    try {
-      debugRoamLog("🔍 Executing queryNotes with params:", params);
-
-      // 1. Current page context query
-      if (params.currentPageContext) {
-        queryType = "current-page";
-        const currentPage = await this.getCurrentPageInfo();
-        if (currentPage) {
-          notes = [currentPage];
-        } else {
-          warnings.push("Unable to get current page information");
-        }
-      }
-
-      // 2. Specific block query
-      else if (params.blockUid) {
-        queryType = "block-uid";
-        const block = await this.getBlockByUid(params.blockUid);
-        if (block) {
-          notes = [block];
-        } else {
-          warnings.push(`Block with UID ${params.blockUid} not found`);
-        }
-      }
-
-      // 3. Page title query
-      else if (params.pageTitle) {
-        queryType = "page-title";
-        const page = await this.getPageByTitle(params.pageTitle);
-        if (page) {
-          notes = [page];
-        } else {
-          warnings.push(`Page with title "${params.pageTitle}" not found`);
-        }
-      }
-
-      // 4. Single date query
-      else if (params.date) {
-        queryType = "single-date";
-        const dailyNote = await this.getNotesFromDate(params.date);
-        if (dailyNote) {
-          notes = [dailyNote];
-        } else {
-          warnings.push(`Daily note for ${params.date} not found`);
-        }
-      }
-
-      // 5. Date range query
-      else if (params.startDate && params.endDate) {
-        queryType = "date-range";
-        const rangeNotes = await this.getNotesFromDateRange(
-          params.startDate,
-          params.endDate
-        );
-        notes = rangeNotes;
-        if (notes.length === 0) {
-          warnings.push(
-            `No notes found between ${params.startDate} and ${params.endDate}`
-          );
-        }
-      }
-
-      // 6. Referenced page query
-      else if (params.referencedPage) {
-        queryType = "referenced-page";
-        const referencedBlocks = await this.getBlocksReferencingPage(
-          params.referencedPage
-        );
-        notes = referencedBlocks;
-        if (notes.length === 0) {
-          warnings.push(
-            `No blocks found referencing "${params.referencedPage}"`
-          );
-        }
-      }
-
-      // 7. Full text search
-      else if (params.searchTerm) {
-        queryType = "full-text-search";
-        const searchResults = await this.searchNotesFullText(params.searchTerm);
-        notes = searchResults;
-        if (notes.length === 0) {
-          warnings.push(`No content found containing "${params.searchTerm}"`);
-        }
-      }
-
-      // 8. Apply limit
-      if (params.limit && notes.length > params.limit) {
-        warnings.push(
-          `Results limited to ${params.limit} items (found ${notes.length} total)`
-        );
-        notes = notes.slice(0, params.limit);
-      }
-
-      const executionTime = performance.now() - startTime;
-      debugRoamLog(
-        `🔍 queryNotes completed in ${executionTime.toFixed(2)}ms, found ${
-          notes.length
-        } results`
-      );
-
-      return {
-        success: true,
-        data: notes,
-        totalFound: notes.length,
-        executionTime,
-        warnings: warnings.length > 0 ? warnings : undefined,
-        metadata: {
-          queryType,
-          dateRange:
-            params.startDate && params.endDate
-              ? `${params.startDate} to ${params.endDate}`
-              : undefined,
-          sourcePage: params.pageTitle || params.referencedPage,
-        },
-      };
-    } catch (error: any) {
-      console.error("❌ Error in queryNotes:", error);
-      return {
-        success: false,
-        data: [],
-        totalFound: 0,
-        executionTime: performance.now() - startTime,
-        warnings: [`Query failed: ${error.message}`],
-        metadata: { queryType },
-      };
-    }
-  }
-
-  /**
-   * Search for pages by title (for bracket autocomplete)
-   */
-  static async searchPages(
-    searchTerm: string,
-    limit: number = 10
-  ): Promise<Array<{ title: string; uid: string }>> {
-    try {
-      if (!searchTerm.trim()) {
-        // Return some recent pages when no search term
-        return this.getAllPageTitles(limit);
-      }
-
-      const lowerSearchTerm = searchTerm.toLowerCase();
-      debugRoamLog(`🔍 Searching pages for: "${searchTerm}"`);
-
-      // First, get all pages and filter in JavaScript to avoid Datalog escaping issues
-      const allPagesQuery = `
-        [:find ?title ?uid
-         :where
-         [?e :node/title ?title]
-         [?e :block/uid ?uid]]
-      `;
-
-      const result = window.roamAlphaAPI.q(allPagesQuery);
-      if (!result || result.length === 0) {
-        debugRoamLog("No pages found in database");
-        return [];
-      }
-
-      // Filter and convert result to page objects
-      const allPages = result.map(([title, uid]: [string, string]) => ({
-        title,
-        uid,
-      }));
-
-      // Debug: show a few page titles to understand the data
-      debugRoamLog(
-        `Sample page titles:`,
-        allPages.slice(0, 10).map((p) => p.title)
-      );
-
-      // Debug: look for pages that might contain our search term
-      const candidatePages = allPages.filter(
-        (page) =>
-          page.title.toLowerCase().includes("claude") ||
-          page.title.toLowerCase().includes("code")
-      );
-      debugRoamLog(
-        `Pages containing 'claude' or 'code':`,
-        candidatePages.map((p) => p.title)
-      );
-
-      // More flexible search: split search term and match each part
-      const searchWords = lowerSearchTerm
-        .split(/[-\s]+/)
-        .filter((word) => word.length > 0);
-      debugRoamLog(`Search words:`, searchWords);
-
-      const pages = allPages.filter((page) => {
-        const pageTitle = page.title.toLowerCase();
-        // Match if all search words are found in the title
-        const matches = searchWords.every((word) => pageTitle.includes(word));
-
-        // Debug specific pages for troubleshooting
-        if (pageTitle.includes("claude")) {
-          debugRoamLog(
-            `Checking page "${page.title}": searchWords=[${searchWords.join(
-              ", "
-            )}], matches=${matches}`
-          );
-        }
-
-        return matches;
-      });
-
-      debugRoamLog(
-        `Found ${pages.length} matching pages out of ${result.length} total pages`
-      );
-
-      if (pages.length === 0) {
-        debugRoamLog(`No pages found for search term: "${searchTerm}"`);
-        return [];
-      }
-
-      // Sort by relevance: exact match first, then starts with, then contains
-      pages.sort((a, b) => {
-        const aTitle = a.title.toLowerCase();
-        const bTitle = b.title.toLowerCase();
-
-        // Exact match
-        if (aTitle === lowerSearchTerm && bTitle !== lowerSearchTerm) return -1;
-        if (bTitle === lowerSearchTerm && aTitle !== lowerSearchTerm) return 1;
-
-        // Starts with
-        if (
-          aTitle.startsWith(lowerSearchTerm) &&
-          !bTitle.startsWith(lowerSearchTerm)
-        )
-          return -1;
-        if (
-          bTitle.startsWith(lowerSearchTerm) &&
-          !aTitle.startsWith(lowerSearchTerm)
-        )
-          return 1;
-
-        // Alphabetical for similar relevance
-        return aTitle.localeCompare(bTitle);
-      });
-
-      const limitedResults = pages.slice(0, limit);
-      debugRoamLog(
-        `Returning ${limitedResults.length} results:`,
-        limitedResults.map((p) => p.title)
-      );
-
-      return limitedResults;
-    } catch (error) {
-      console.error("Error searching pages:", error);
-      return [];
-    }
-  }
-
-  /**
-   * Get all page titles (for initial page list)
-   */
-  static async getAllPageTitles(
-    limit: number = 50
-  ): Promise<Array<{ title: string; uid: string }>> {
-    try {
-      debugRoamLog("🔍 Getting all page titles");
-
-      const query = `
-        [:find ?title ?uid
-         :where
-         [?e :node/title ?title]
-         [?e :block/uid ?uid]]
-      `;
-
-      const result = window.roamAlphaAPI.q(query);
-      if (!result || result.length === 0) {
-        debugRoamLog("No pages found");
-        return [];
-      }
-
-      // Convert to page objects and sort alphabetically
-      const pages = result.map(([title, uid]: [string, string]) => ({
-        title,
-        uid,
-      }));
-
-      pages.sort((a, b) => a.title.localeCompare(b.title));
-
-      const limitedResults = pages.slice(0, limit);
-      debugRoamLog(
-        `Found ${pages.length} pages, returning ${limitedResults.length}`
-      );
-
-      return limitedResults;
-    } catch (error) {
-      console.error("Error getting all page titles:", error);
       return [];
     }
   }

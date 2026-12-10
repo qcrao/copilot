@@ -1,74 +1,21 @@
 // src/utils/iconUtils.ts
 
-// Using official LobeHub AI icons CDN for better quality and authenticity
+// Official LobeHub AI icons, pinned to a fixed version so icons cannot change
+// or break unexpectedly.
+const ICON_BASE = "https://unpkg.com/@lobehub/icons-static-svg@1.104.0/icons";
 const ICON_URLS = {
   // Official AI provider icons from LobeHub CDN
-  openai: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/openai.svg",
+  openai: `${ICON_BASE}/openai.svg`,
   anthropic:
-    "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/anthropic.svg",
-  groq: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/groq.svg",
-  grok: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/grok.svg",
-  github: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/github.svg",
-  ollama: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/ollama.svg",
+    `${ICON_BASE}/anthropic.svg`,
+  groq: `${ICON_BASE}/groq.svg`,
+  grok: `${ICON_BASE}/grok.svg`,
+  ollama: `${ICON_BASE}/ollama.svg`,
   deepseek:
-    "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/deepseek.svg",
-  gemma: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/gemma.svg",
-  gemini: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/gemini.svg",
-  qwen: "https://unpkg.com/@lobehub/icons-static-svg@latest/icons/qwen.svg",
-};
-
-export const getIconUrl = (provider: string, model?: string): string | null => {
-  const normalizedModel = model?.toLowerCase() || "";
-
-  // OpenAI models
-  if (normalizedModel.includes("gpt")) {
-    return ICON_URLS.openai;
-  }
-
-  // Anthropic models
-  if (normalizedModel.includes("claude")) {
-    return ICON_URLS.anthropic;
-  }
-
-  // Specific model icons (for local models)
-  if (normalizedModel.includes("deepseek")) {
-    return ICON_URLS.deepseek;
-  }
-
-  if (normalizedModel.includes("gemma")) {
-    return ICON_URLS.gemma;
-  }
-
-  if (normalizedModel.includes("qwen")) {
-    return ICON_URLS.qwen;
-  }
-
-  // Gemini models
-  if (normalizedModel.includes("gemini") || provider === "gemini") {
-    return ICON_URLS.gemini;
-  }
-
-  // Groq models (llama without gemma)
-  if (normalizedModel.includes("llama") || provider === "groq") {
-    return ICON_URLS.groq;
-  }
-
-  // xAI models
-  if (normalizedModel.includes("grok") || provider === "xai") {
-    return ICON_URLS.grok;
-  }
-
-  // GitHub models
-  if (provider === "github") {
-    return ICON_URLS.github;
-  }
-
-  // Default Ollama (local models)
-  if (provider === "ollama") {
-    return ICON_URLS.ollama;
-  }
-
-  return null;
+    `${ICON_BASE}/deepseek.svg`,
+  gemma: `${ICON_BASE}/gemma.svg`,
+  gemini: `${ICON_BASE}/gemini.svg`,
+  qwen: `${ICON_BASE}/qwen.svg`,
 };
 
 // Helper function to get display name for provider
@@ -79,60 +26,38 @@ export const getProviderDisplayName = (provider?: string): string => {
   return provider || "unknown";
 };
 
-// Helper function to clean model names by removing date suffixes and other clutter
-const cleanModelName = (modelName: string): string => {
-  // Remove date patterns like -20241022, -20240229, etc.
-  const cleanedName = modelName.replace(/-\d{8}$/, "");
+const capitalize = (word: string): string =>
+  word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
 
-  // Additional cleanups for better display
-  return cleanedName
-    // OpenAI models (order matters: more specific first)
-    .replace(/gpt-5-mini/i, "GPT-5 Mini")
-    .replace(/gpt-5/i, "GPT-5")
-    .replace(/gpt-4\.1-nano/i, "GPT-4.1 Nano")
-    .replace(/gpt-4\.1-mini/i, "GPT-4.1 Mini")
-    .replace(/gpt-4\.1/i, "GPT-4.1")
-    .replace(/o4-mini/i, "o4-mini")
-    .replace(/o3-mini/i, "o3-mini")
-    .replace(/gpt-4o-mini/i, "GPT-4o Mini")
-    .replace(/gpt-4o/i, "GPT-4o")
-    .replace(/gpt-4-turbo/i, "GPT-4 Turbo")
-    .replace(/gpt-4/i, "GPT-4")
-    .replace(/gpt-3.5-turbo/i, "GPT-3.5 Turbo")
-    // Anthropic models
-    .replace(/claude-sonnet-4-6/i, "Claude Sonnet 4")
-    .replace(/claude-haiku-4-5/i, "Claude Haiku 4.5")
-    .replace(/claude-3-5-sonnet/i, "Claude 3.5 Sonnet")
-    .replace(/claude-3-5-haiku/i, "Claude 3.5 Haiku")
-    .replace(/claude-3-opus/i, "Claude 3 Opus")
-    .replace(/claude-3-sonnet/i, "Claude 3 Sonnet")
-    .replace(/claude-3-haiku/i, "Claude 3 Haiku")
-    // Llama models
-    .replace(/llama-3\.3-70b-versatile/i, "Llama 3.3 70B")
-    .replace(/llama-3\.1-70b-versatile/i, "Llama 3.1 70B")
-    .replace(/llama-3\.1-8b-instant/i, "Llama 3.1 8B")
-    .replace(/Meta-Llama-3\.1-8B-Instruct/i, "Llama 3.1 8B")
-    .replace(/Phi-3\.5-mini-instruct/i, "Phi-3.5 Mini")
-    // xAI models
-    .replace(/grok-4/i, "Grok 4")
-    .replace(/grok-3-beta/i, "Grok 3 Beta")
-    .replace(/grok-3/i, "Grok 3")
-    .replace(/grok-2-1212/i, "Grok 2")
-    .replace(/grok-2/i, "Grok 2")
-    // Gemini models
-    .replace(/gemini-2\.5-flash/i, "Gemini 2.5 Flash")
-    .replace(/gemini-2\.5-pro/i, "Gemini 2.5 Pro")
-    .replace(/gemini-2\.0-flash-exp/i, "Gemini 2.0 Flash (Exp)")
-    .replace(/gemini-2\.0-flash/i, "Gemini 2.0 Flash")
-    .replace(/gemini-1\.5-flash/i, "Gemini 1.5 Flash")
-    .replace(/gemini-1\.5-pro/i, "Gemini 1.5 Pro")
-    // DeepSeek models
-    .replace(/deepseek-chat/i, "DeepSeek Chat")
-    .replace(/deepseek-reasoner/i, "DeepSeek Reasoner")
-    // Local models
-    .replace(/qwen2\.5:latest/i, "Qwen 2.5")
-    .replace(/llama3\.2:latest/i, "Llama 3.2")
-    .replace(/:latest/i, "");
+// Turn a model ID into a readable name using family-level rules, so new
+// model IDs display well without per-model mappings.
+const cleanModelName = (modelName: string): string => {
+  // Remove date suffixes like -20241022 and Ollama's :latest tag
+  const name = modelName.replace(/-\d{8}$/, "").replace(/:latest$/i, "");
+  const lower = name.toLowerCase();
+
+  // claude-opus-5-5 -> Claude Opus 5.5, claude-haiku-4-5 -> Claude Haiku 4.5
+  const claude = lower.match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?$/);
+  if (claude) {
+    return `Claude ${capitalize(claude[1])} ${claude[2]}${claude[3] ? `.${claude[3]}` : ""}`;
+  }
+
+  // gpt-6.2-astra -> GPT-6.2 Astra, gpt-4o-mini -> GPT-4o Mini
+  if (lower.startsWith("gpt-")) {
+    const [version, ...rest] = name.slice(4).split("-");
+    return [`GPT-${version}`, ...rest.map(capitalize)].join(" ");
+  }
+
+  // gemini-4-carbon -> Gemini 4 Carbon, grok-4.7 -> Grok 4.7
+  if (/^(gemini|grok|deepseek)-/.test(lower)) {
+    return name
+      .split("-")
+      .map(capitalize)
+      .join(" ")
+      .replace(/^Deepseek/, "DeepSeek");
+  }
+
+  return name;
 };
 
 export const getModelDisplayInfo = (model?: string, provider?: string) => {
@@ -288,16 +213,6 @@ export const getModelDisplayInfo = (model?: string, provider?: string) => {
         fallbackIcon: "🚀",
         name: cleanedName,
         color: "#1D9BF0",
-        isLocal: false,
-        blueprintIcon: null,
-      };
-
-    case "github":
-      return {
-        iconUrl: ICON_URLS.github,
-        fallbackIcon: "🐙",
-        name: cleanedName,
-        color: "#24292e",
         isLocal: false,
         blueprintIcon: null,
       };

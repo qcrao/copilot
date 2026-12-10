@@ -25,7 +25,7 @@ import { UserTemplateService } from "../services/userTemplateService";
 import { UniversalSearchDropdown } from "./UniversalSearchDropdown";
 import { RoamService } from "../services/roamService";
 import { UniversalSearchResult } from "../types";
-import { multiProviderSettings, getAvailableModels } from "../settings";
+import { multiProviderSettings, getAvailableModels, saveCurrentModel } from "../settings";
 import { CONTENT_LIMITS } from "../utils/shared/constants";
 import { ModelSelector } from "./ModelSelector";
 import { ContextPreview } from "./ContextPreview";
@@ -424,25 +424,24 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
     return tokens.toLocaleString();
   };
 
-  // Update selectedModel when available models change
+  // Update selectedModel when available models change. This fallback is kept
+  // in memory only: a temporarily unavailable provider (e.g. Ollama not
+  // running) must not overwrite the user's saved choice.
   useEffect(() => {
     if (!isLoadingModels && availableModels.length > 0) {
       const validModel = getValidModel();
       if (validModel !== selectedModel) {
         setSelectedModel(validModel);
         if (validModel) {
+          const modelInfo =
+            availableModels.find(
+              (m) =>
+                m.model === validModel &&
+                m.provider === multiProviderSettings.currentModelProvider
+            ) || availableModels.find((m) => m.model === validModel);
           multiProviderSettings.currentModel = validModel;
-          // Save to extension settings
-          if (typeof window !== "undefined" && (window as any).roamAlphaAPI) {
-            try {
-              const extensionAPI = (window as any).roamAlphaAPI.ui
-                .commandPalette;
-              if (extensionAPI && extensionAPI.settings) {
-                extensionAPI.settings.set("copilot-current-model", validModel);
-              }
-            } catch (error) {
-              // Could not save model setting
-            }
+          if (modelInfo) {
+            multiProviderSettings.currentModelProvider = modelInfo.provider;
           }
         }
       }
@@ -1183,24 +1182,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   // Handle model change
   const handleModelChange = (newModel: string, newProvider?: string) => {
     setSelectedModel(newModel);
-    multiProviderSettings.currentModel = newModel;
-    if (newProvider) {
-      multiProviderSettings.currentModelProvider = newProvider;
-    }
-
-    if (typeof window !== "undefined" && (window as any).roamAlphaAPI) {
-      try {
-        const extensionAPI = (window as any).roamAlphaAPI.ui.commandPalette;
-        if (extensionAPI && extensionAPI.settings) {
-          extensionAPI.settings.set("copilot-current-model", newModel);
-          if (newProvider) {
-            extensionAPI.settings.set("copilot-current-model-provider", newProvider);
-          }
-        }
-      } catch (error) {
-        // Could not save model setting
-      }
-    }
+    saveCurrentModel(newModel, newProvider);
 
     if (onModelChange) {
       onModelChange(newModel);
@@ -1244,22 +1226,6 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
   };
 
   // Calculate selector width for ModelSelector
-  const calculateSelectorWidth = () => {
-    if (isLoadingModels || availableModels.length === 0) {
-      return "140px";
-    }
-
-    // Find the longest model name
-    const longestModel = availableModels.reduce((longest, current) => {
-      return current.model.length > longest.model.length ? current : longest;
-    });
-
-    // Adjusted width calculation: roughly 7.5px per character + padding for icon and dropdown arrow
-    const estimatedWidth = Math.max(140, longestModel.model.length * 7.5 + 55);
-    // Increase max width to accommodate longer model names
-    return `${Math.min(estimatedWidth, 260)}px`;
-  };
-
   // Check if user has specified context through input
   const hasUserSpecifiedContext = useMemo(() => {
     if (!editor) return hasConversationSpecificContext;
@@ -1311,38 +1277,49 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>((
         </div>
 
         <div className="rr-copilot-input-toolbar">
-          <div style={{ width: calculateSelectorWidth() }}>
-            <ModelSelector
-              value={selectedModel}
-              onChange={handleModelChange}
-              options={availableModels}
-              disabled={disabled}
-              isLoading={isLoadingModels}
-            />
-          </div>
+          {!isLoadingModels && availableModels.length === 0 ? (
+            <div className="rr-copilot-setup-hint" role="note">
+              <span className="rr-copilot-setup-hint__title">No model available</span>
+              <span className="rr-copilot-setup-hint__body">
+                Add an API key in Settings → Roam Depot → Roam Copilot, or start Ollama.
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="rr-copilot-model-selector-wrapper">
+                <ModelSelector
+                  value={selectedModel}
+                  onChange={handleModelChange}
+                  options={availableModels}
+                  disabled={disabled}
+                  isLoading={isLoadingModels}
+                />
+              </div>
 
-          <div
-            className="rr-copilot-context-capacity"
-            aria-label={`Thread context: ${threadContextUsage.fullPercentLabel}% full, ${threadContextUsage.usedTokens.toLocaleString()} of ${threadContextUsage.maxTokens.toLocaleString()} prompt tokens sent`}
-            tabIndex={0}
-            style={{
-              "--rr-context-full": `${threadContextUsage.fullPercent}%`,
-            } as React.CSSProperties}
-          >
-            <span className="rr-copilot-context-capacity__ring" />
-            <span className="rr-copilot-context-capacity__tooltip" role="tooltip">
-              <span className="rr-copilot-context-capacity__tooltip-muted">
-                Thread context:
-              </span>
-              <span className="rr-copilot-context-capacity__tooltip-muted">
-                {threadContextUsage.fullPercentLabel}% full
-              </span>
-              <span className="rr-copilot-context-capacity__tooltip-strong">
-                {formatCompactTokens(threadContextUsage.usedTokens)} /{" "}
-                {formatCompactTokens(threadContextUsage.maxTokens)} tokens sent
-              </span>
-            </span>
-          </div>
+              <div
+                className="rr-copilot-context-capacity"
+                aria-label={`Thread context: ${threadContextUsage.fullPercentLabel}% full, ${threadContextUsage.usedTokens.toLocaleString()} of ${threadContextUsage.maxTokens.toLocaleString()} prompt tokens sent`}
+                tabIndex={0}
+                style={{
+                  "--rr-context-full": `${threadContextUsage.fullPercent}%`,
+                } as React.CSSProperties}
+              >
+                <span className="rr-copilot-context-capacity__ring" />
+                <span className="rr-copilot-context-capacity__tooltip" role="tooltip">
+                  <span className="rr-copilot-context-capacity__tooltip-muted">
+                    Thread context:
+                  </span>
+                  <span className="rr-copilot-context-capacity__tooltip-muted">
+                    {threadContextUsage.fullPercentLabel}% full
+                  </span>
+                  <span className="rr-copilot-context-capacity__tooltip-strong">
+                    {formatCompactTokens(threadContextUsage.usedTokens)} /{" "}
+                    {formatCompactTokens(threadContextUsage.maxTokens)} tokens sent
+                  </span>
+                </span>
+              </div>
+            </>
+          )}
 
           <div className="rr-copilot-input-actions">
             {isLoading ? (

@@ -49,23 +49,6 @@ export class ContextManager {
   private processStartTime: number = 0;
   private readonly MAX_PROCESSING_TIME = 30000; // 30 seconds max processing time
 
-  /**
-   * Create a lightweight context manager for performance-critical scenarios
-   */
-  static createLightweight(): ContextManager {
-    return new ContextManager({
-      maxDepth: 1, // Minimal recursion
-      maxItems: 20, // Fewer items
-      includeBacklinks: false, // Skip expensive operations
-      includeBlockRefs: false,
-      includeParentBlocks: false,
-      includeSiblingBlocks: false,
-      includeAncestorPath: false,
-      includeBacklinkChildren: false,
-      autoIncludeMinimalBacklinkChildren: false
-    });
-  }
-
   constructor(options: Partial<ContextBuilderOptions> = {}) {
     this.options = {
       maxDepth: 3,
@@ -921,100 +904,6 @@ export class ContextManager {
     }
     
     return distribution;
-  }
-
-  /**
-   * Get source distribution statistics
-   */
-  // Removed unused getSourceDistribution
-
-  /**
-   * Format context for AI readable string
-   */
-  formatContextForAI(items: ContextItem[]): string {
-    if (items.length === 0) {
-      return "No relevant context content found.";
-    }
-
-    const sections: string[] = [];
-    const itemsByLevel = this.groupByLevel(items);
-
-    // Organize content by level
-    for (const level of Object.keys(itemsByLevel).sort((a, b) => Number(a) - Number(b))) {
-      const levelItems = itemsByLevel[Number(level)];
-      const levelTitle = this.getLevelTitle(Number(level));
-      
-      sections.push(`\n=== ${levelTitle} ===`);
-      
-      for (const item of levelItems) {
-        let itemContent = '';
-        const dateInfo = item.createdDate ? ` [Created: ${item.createdDate}]` : '';
-        const blockRef = item.blockReference || '';
-        
-        switch (item.type) {
-          case 'page':
-            itemContent = `**Page: ${item.title}**${dateInfo} ${blockRef}\n${item.content}`;
-            break;
-          case 'block':
-            const pageInfo = item.pageTitle ? ` (from page: ${item.pageTitle})` : '';
-            itemContent = `**Block Reference**${pageInfo}${dateInfo} ${blockRef}\n${item.content}`;
-            break;
-          case 'reference':
-            const refPageInfo = item.pageTitle ? ` (from page: ${item.pageTitle})` : '';
-            itemContent = `**Backlink**${refPageInfo}${dateInfo} ${blockRef}\n${item.content}`;
-            break;
-        }
-        
-        sections.push(itemContent);
-      }
-    }
-
-    const formattedContext = sections.join('\n\n');
-    
-    // Only log detailed context stats in development mode
-    if (process.env.NODE_ENV === 'development') {
-      contextManagerLog("📋 Context formatting stats:", {
-        totalItems: items.length,
-        totalSections: sections.length,
-        formattedContextLength: formattedContext.length
-      });
-    }
-
-    return formattedContext;
-  }
-
-  /**
-   * Group by level
-   */
-  private groupByLevel(items: ContextItem[]): Record<number, ContextItem[]> {
-    const grouped: Record<number, ContextItem[]> = {};
-    
-    for (const item of items) {
-      if (!grouped[item.level]) {
-        grouped[item.level] = [];
-      }
-      grouped[item.level].push(item);
-    }
-    
-    return grouped;
-  }
-
-  /**
-   * Get level title
-   */
-  private getLevelTitle(level: number): string {
-    switch (level) {
-      case 0:
-        return "Page Content";
-      case 1:
-        return "Directly Related Content";
-      case 2:
-        return "Extended Related Content";
-      case 3:
-        return "Background Information";
-      default:
-        return `Level ${level} Related Content`;
-    }
   }
 
   /**

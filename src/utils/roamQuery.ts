@@ -172,36 +172,6 @@ export class RoamQuery {
   }
 
   /**
-   * Get children blocks recursively with depth limit
-   */
-  static async getBlockChildren(blockUid: string, maxDepth: number): Promise<RoamBlock[]> {
-    if (maxDepth <= 0) return [];
-
-    try {
-      const pull = window.roamAlphaAPI?.pull;
-      if (typeof pull !== "function") {
-        roamLogger.error("Roam pull API unavailable");
-        return [];
-      }
-
-      const rawBlock = pull(
-        RoamQuery.buildBlockPullSpec(maxDepth, false),
-        [":block/uid", blockUid]
-      ) as BlockPullEntity | null;
-
-      if (!rawBlock) {
-        return [];
-      }
-
-      const block = RoamQuery.transformBlockEntity(rawBlock, maxDepth);
-      return block.children || [];
-    } catch (error) {
-      roamLogger.error("Error getting block children:", error);
-      return [];
-    }
-  }
-
-  /**
    * Resolve page references from block text
    * Extracts [[Page Name]] references and gets their content
    */
@@ -311,45 +281,6 @@ export class RoamQuery {
   }
 
   /**
-   * Get only first level blocks of a page (no children)
-   * @deprecated Use getPageBlocksWithHierarchy for full context
-   */
-  static async getPageFirstLevelBlocks(pageUid: string): Promise<RoamBlock[]> {
-    try {
-      const pull = window.roamAlphaAPI?.pull;
-      if (typeof pull !== "function") {
-        roamLogger.error("Roam pull API unavailable");
-        return [];
-      }
-
-      const rawPage = pull(
-        [
-          ":block/uid",
-          { ":block/children": RoamQuery.buildBlockPullSpec(0) },
-        ],
-        [":block/uid", pageUid]
-      ) as BlockPullEntity | null;
-
-      const children = rawPage?.[":block/children"];
-      if (!Array.isArray(children) || children.length === 0) {
-        return [];
-      }
-
-      const blocks = children
-        .map((child) => RoamQuery.transformBlockEntity(child, 0))
-        .filter((block) => !!block.uid);
-
-      blocks.sort((a, b) => (a.order || 0) - (b.order || 0));
-      
-      // Limit to first 5 blocks to prevent overwhelming context
-      return blocks.slice(0, 5);
-    } catch (error) {
-      roamLogger.error("Error getting page first level blocks:", error);
-      return [];
-    }
-  }
-
-  /**
    * Extract UID from Roam drag data
    */
   static extractUidFromDragData(dataTransfer: DataTransfer): string | null {
@@ -387,111 +318,6 @@ export class RoamQuery {
       return null;
     } catch (error) {
       roamLogger.error("Error extracting UID from drag data:", error);
-      return null;
-    }
-  }
-
-  /**
-   * Get parent block of a block
-   */
-  static async getBlockParent(blockUid: string): Promise<RoamBlock | null> {
-    try {
-      const pull = window.roamAlphaAPI?.pull;
-      if (typeof pull !== "function") {
-        roamLogger.error("Roam pull API unavailable");
-        return null;
-      }
-
-      const rawBlock = pull(
-        RoamQuery.buildBlockPullSpec(0, true),
-        [":block/uid", blockUid]
-      ) as BlockPullEntity | null;
-
-      const parentEntity = RoamQuery.extractImmediateParent(rawBlock);
-      if (!parentEntity) {
-        return null;
-      }
-
-      return RoamQuery.transformBlockEntity(parentEntity, 1);
-    } catch (error) {
-      roamLogger.error("Error getting block parent:", error);
-      return null;
-    }
-  }
-
-  /**
-   * Get sibling blocks of a block (same parent)
-   */
-  static async getBlockSiblings(blockUid: string): Promise<RoamBlock[]> {
-    try {
-      const pull = window.roamAlphaAPI?.pull;
-      if (typeof pull !== "function") {
-        roamLogger.error("Roam pull API unavailable");
-        return [];
-      }
-
-      const rawBlock = pull(
-        RoamQuery.buildBlockPullSpec(0, true),
-        [":block/uid", blockUid]
-      ) as BlockPullEntity | null;
-
-      const parentEntity = RoamQuery.extractImmediateParent(rawBlock);
-      if (!parentEntity) {
-        return [];
-      }
-
-      const parent = RoamQuery.transformBlockEntity(parentEntity, 1);
-      return parent.children?.filter((child) => child.uid !== blockUid) || [];
-    } catch (error) {
-      roamLogger.error("Error getting block siblings:", error);
-      return [];
-    }
-  }
-
-  /**
-   * Get ancestor path of a block (from root to current block)
-   */
-  static async getBlockAncestorPath(blockUid: string): Promise<RoamBlock[]> {
-    try {
-      const pull = window.roamAlphaAPI?.pull;
-      if (typeof pull !== "function") {
-        roamLogger.error("Roam pull API unavailable");
-        return [];
-      }
-
-      const rawBlock = pull(
-        RoamQuery.buildBlockPullSpec(0, true),
-        [":block/uid", blockUid]
-      ) as BlockPullEntity | null;
-
-      return RoamQuery.mapAncestors(rawBlock);
-    } catch (error) {
-      roamLogger.error("Error getting block ancestor path:", error);
-      return [];
-    }
-  }
-
-  /**
-   * Get enhanced block context including parent, siblings, and related blocks
-   */
-  static async getBlockWithEnhancedContext(blockUid: string): Promise<BlockWithReferences | null> {
-    try {
-      const block = await this.getBlock(blockUid);
-      if (!block) return null;
-
-      // Get additional context for parent and siblings
-      if (block.parent) {
-        block.parent.children = await this.getBlockChildren(block.parent.uid, 1);
-      }
-
-      // Get children of siblings for better context
-      for (const sibling of block.siblings || []) {
-        sibling.children = await this.getBlockChildren(sibling.uid, 1);
-      }
-
-      return block;
-    } catch (error) {
-      roamLogger.error("Error getting block with enhanced context:", error);
       return null;
     }
   }

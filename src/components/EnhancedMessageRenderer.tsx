@@ -8,7 +8,6 @@ import { Popover, Position } from '@blueprintjs/core';
 import remarkRoam from '../utils/roam/remarkRoam';
 // remarkRoamLinks functionality is now included in remarkRoam
 import { RoamQuery } from '../utils/roamQuery';
-import { CONTENT_LIMITS } from '../utils/shared/constants';
 import { RoamService } from '../services/roamService';
 import { ValidationUtils } from '../utils/shared/validation';
 

@@ -291,9 +291,3 @@ class DebugLogger {
 export const aiLogger = DebugLogger.createScopedLogger('AI_SERVICE');
 export const roamLogger = DebugLogger.createScopedLogger('ROAM_QUERY');
 export const contextLogger = DebugLogger.createScopedLogger('CONTEXT_MANAGER');
-export const conversationLogger = DebugLogger.createScopedLogger('CONVERSATION');
-export const performanceLogger = DebugLogger.createScopedLogger('PERFORMANCE');
-export const memoryLogger = DebugLogger.createScopedLogger('MEMORY');
-export const uiLogger = DebugLogger.createScopedLogger('UI');
-
-export default DebugLogger;

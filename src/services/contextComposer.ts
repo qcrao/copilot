@@ -1,5 +1,5 @@
 // src/services/contextComposer.ts
-import { PageContext, RoamBlock } from "../types";
+import { PageContext } from "../types";
 import { ContextItem } from "./contextManager";
 import { RoamService } from "./roamService";
 import { contextLogger } from "../utils/shared/debug";

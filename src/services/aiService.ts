@@ -1,14 +1,14 @@
 // src/services/aiService.ts
-import { AISettings, AI_PROVIDERS, ChatMessage } from "../types";
+import { ChatMessage } from "../types";
 import { multiProviderSettings } from "../settings";
 import { LLMUtil } from "../utils/llmUtil";
 import {
-  DEFAULT_MAX_COMPLETION_TOKENS,
   getSafeMaxCompletionTokens,
   getModelContextWindow,
   estimateTokenCount,
 } from "../utils/tokenLimits";
 import { aiLogger } from "../utils/shared/debug";
+import { detectScriptLanguage } from "../utils/languageDetect";
 
 // Default universal assistant prompt (not shown in template panel)
 const UNIVERSAL_ASSISTANT_PROMPT = `You are an intelligent note assistant designed to help with various knowledge work tasks. Your role is to provide helpful, contextual assistance based on the user's notes and current needs.
@@ -62,124 +62,6 @@ export class AIService {
     return LLMUtil.getProviderForModel(model);
   }
 
-  // New method that uses the currently selected model from multiProviderSettings
-  static async sendMessageWithCurrentModel(
-    userMessage: string,
-    context: string,
-    conversationHistory: ChatMessage[] = [],
-    customPrompt?: string
-  ): Promise<string> {
-    const model = multiProviderSettings.currentModel;
-    if (!model) {
-      throw new Error(
-        "No model selected. Please select a model from the dropdown."
-      );
-    }
-
-    const providerInfo = await this.getProviderForModel(model);
-    if (!providerInfo) {
-      throw new Error(
-        `Model not found or API key not configured for model: ${model}. Please configure the API key in settings.`
-      );
-    }
-
-    // Ollama doesn't need API key validation
-    if (providerInfo.provider.id !== "ollama" && !providerInfo.apiKey) {
-      throw new Error(
-        `No API key configured for model: ${model}. Please configure the API key in settings.`
-      );
-    }
-
-    // Analyze context to provide better guidance
-    const contextAnalysis = this.analyzeContext(context);
-    
-    // First round info not needed here
-    
-    // Use LLMUtil without tool calling for better compatibility
-    const systemMessage = this.getSystemMessage(context, customPrompt, contextAnalysis, conversationHistory);
-    const finalUserMessage = userMessage;
-    const messagesWithHistory = this.buildMessagesWithHistory(
-      systemMessage,
-      finalUserMessage,
-      conversationHistory,
-      model,
-      context
-    );
-
-    const providerId = providerInfo.provider.id;
-    const requestedMaxTokens = multiProviderSettings.maxTokens;
-    const safeMaxTokens = getSafeMaxCompletionTokens(
-      providerId,
-      model,
-      requestedMaxTokens,
-      DEFAULT_MAX_COMPLETION_TOKENS
-    );
-
-    try {
-      aiLogger.debug("Sending message", {
-        provider: providerId,
-        model: model,
-        hasApiKey: !!providerInfo.apiKey,
-        userMessageLength: finalUserMessage.length,
-        systemMessageLength: systemMessage.length,
-        contextLength: context.length,
-      });
-
-      this.logCompleteMessageHistory(messagesWithHistory);
-
-      const result = await LLMUtil.generateResponse(
-        {
-          provider: providerId,
-          model: model,
-          apiKey: providerInfo.apiKey,
-          baseUrl: providerInfo.provider.baseUrl,
-          temperature: multiProviderSettings.temperature || 0.7,
-          maxTokens: safeMaxTokens,
-        },
-        messagesWithHistory
-      );
-
-      aiLogger.debug("Received response", {
-        responseLength: result.text.length,
-        usage: result.usage,
-      });
-
-      return result.text;
-    } catch (error: any) {
-      console.error("❌ AI Service error:", {
-        provider: providerId,
-        model: model,
-        error: error.message,
-        stack: error.stack,
-      });
-
-      // Provide more specific error messages
-      if (error.message.includes("API key")) {
-        throw new Error(
-          `API key error (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else if (
-        error.message.includes("rate limit") ||
-        error.message.includes("quota")
-      ) {
-        throw new Error(
-          `Rate limit or quota exceeded (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else if (
-        error.message.includes("network") ||
-        error.message.includes("fetch")
-      ) {
-        throw new Error(
-          `Network connection error (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else {
-        throw new Error(
-          `AI response failed (${providerInfo.provider.name}): ${error.message}`
-        );
-      }
-    }
-  }
-
   // New streaming method that uses the currently selected model
   static async *sendMessageWithCurrentModelStream(
     userMessage: string,
@@ -196,7 +78,7 @@ export class AIService {
     const model = multiProviderSettings.currentModel;
     if (!model) {
       throw new Error(
-        "No model selected. Please select a model from the dropdown."
+        "No model available. Add an API key in Settings > Roam Copilot (or start Ollama), then pick a model from the dropdown."
       );
     }
 
@@ -214,29 +96,30 @@ export class AIService {
       );
     }
 
-    // Analyze context to provide better guidance
+    const providerId = providerInfo.provider.id;
+    const safeMaxTokens = getSafeMaxCompletionTokens(
+      providerId,
+      model,
+      multiProviderSettings.maxTokens
+    );
+
     const contextAnalysis = this.analyzeContext(context);
-    
-    // First round info not needed here
-    
-    // Use LLMUtil streaming
-    const systemMessage = this.getSystemMessage(context, customPrompt, contextAnalysis, conversationHistory);
+    const systemMessage = this.getSystemMessage(
+      context,
+      customPrompt,
+      contextAnalysis,
+      conversationHistory,
+      userMessage
+    );
     const finalUserMessage = userMessage;
     const messagesWithHistory = this.buildMessagesWithHistory(
       systemMessage,
       finalUserMessage,
       conversationHistory,
-      model,
-      context
-    );
-
-    const providerId = providerInfo.provider.id;
-    const requestedMaxTokens = multiProviderSettings.maxTokens;
-    const safeMaxTokens = getSafeMaxCompletionTokens(
       providerId,
       model,
-      requestedMaxTokens,
-      DEFAULT_MAX_COMPLETION_TOKENS
+      safeMaxTokens,
+      context
     );
 
     try {
@@ -257,7 +140,7 @@ export class AIService {
         model: model,
         apiKey: providerInfo.apiKey,
         baseUrl: providerInfo.provider.baseUrl,
-        temperature: multiProviderSettings.temperature || 0.7,
+        temperature: multiProviderSettings.temperature ?? 0.7,
         maxTokens: safeMaxTokens,
       };
 
@@ -275,103 +158,48 @@ export class AIService {
         stack: error.stack,
       });
 
-      // Provide more specific error messages
-      if (error.message.includes("API key")) {
-        throw new Error(
-          `API key error (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else if (
-        error.message.includes("rate limit") ||
-        error.message.includes("quota")
-      ) {
-        throw new Error(
-          `Rate limit or quota exceeded (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else if (
-        error.message.includes("network") ||
-        error.message.includes("fetch")
-      ) {
-        throw new Error(
-          `Network connection error (${providerInfo.provider.name}): ${error.message}`
-        );
-      } else {
-        throw new Error(
-          `AI response failed (${providerInfo.provider.name}): ${error.message}`
-        );
-      }
+      const providerName = providerInfo.provider.name;
+      const message: string = error?.message || String(error);
+      const lower = message.toLowerCase();
+      let category = "AI response failed";
+      if (lower.includes("api key")) category = "API key error";
+      else if (lower.includes("rate limit") || lower.includes("quota")) category = "Rate limit or quota exceeded";
+      else if (lower.includes("network") || lower.includes("fetch")) category = "Network connection error";
+      throw new Error(`${category} (${providerName}): ${message}`);
     }
   }
 
-  static async sendMessage(
-    settings: AISettings,
+  /**
+   * Build the response-language instruction. An explicit setting wins;
+   * otherwise the language is detected from text the user wrote (current
+   * message, then the selected template, then earlier user messages) and named
+   * explicitly, because the English instructions and notes otherwise pull the
+   * model toward English.
+   */
+  private static getLanguageInstruction(
     userMessage: string,
-    context: string,
-    conversationHistory: ChatMessage[] = [],
-    customPrompt?: string
-  ): Promise<string> {
-    // Ollama doesn't need API key validation
-    if (settings.provider !== "ollama" && !settings.apiKey) {
-      throw new Error(
-        "API key not configured. Please set your API key in the extension settings."
-      );
+    customPrompt: string | undefined,
+    conversationHistory: ChatMessage[]
+  ): string {
+    const configured = multiProviderSettings.responseLanguage?.trim();
+    if (configured) {
+      return `\n\n**LANGUAGE REQUIREMENT:** Always respond in ${configured}.`;
     }
 
-    const contextAnalysis = this.analyzeContext(context);
-    
-    // First round info not needed here
-    
-    const systemMessage = this.getSystemMessage(context, customPrompt, contextAnalysis, conversationHistory);
-    const messagesWithHistory = this.buildMessagesWithHistory(
-      systemMessage,
-      userMessage,
-      conversationHistory,
-      settings.model,
-      context
+    const lastUserMessage = [...conversationHistory]
+      .reverse()
+      .find((m) => m.role === "user" && m.content.trim())?.content;
+    const userText = [userMessage, customPrompt, lastUserMessage].find(
+      (t) => t && t.trim()
     );
+    const detected = userText ? detectScriptLanguage(userText) : undefined;
 
-    const requestedMaxTokens = settings.maxTokens;
-    const safeMaxTokens = getSafeMaxCompletionTokens(
-      settings.provider,
-      settings.model,
-      requestedMaxTokens,
-      DEFAULT_MAX_COMPLETION_TOKENS
-    );
-
-    // Handle Ollama requests separately
-    if (settings.provider === "ollama") {
-      const result = await LLMUtil.handleOllamaRequest(
-        {
-          provider: settings.provider,
-          model: settings.model,
-          apiKey: settings.apiKey,
-          temperature: settings.temperature || 0.7,
-          maxTokens: safeMaxTokens,
-        },
-        messagesWithHistory
-      );
-      return result.text;
+    if (detected) {
+      return `\n\n**LANGUAGE REQUIREMENT:** The user writes in ${detected}. Respond in ${detected}, ` +
+        `even though these instructions and parts of the notes are in another language.`;
     }
-
-    // Use LLMUtil for other providers
-    try {
-      const result = await LLMUtil.generateResponse(
-        {
-          provider: settings.provider,
-          model: settings.model,
-          apiKey: settings.apiKey,
-          baseUrl: AI_PROVIDERS.find((p) => p.id === settings.provider)
-            ?.baseUrl,
-          temperature: settings.temperature || 0.7,
-          maxTokens: safeMaxTokens,
-        },
-        messagesWithHistory
-      );
-
-      return result.text;
-    } catch (error: any) {
-      console.error("AI Service Error:", error);
-      throw new Error(`Failed to get AI response: ${error.message}`);
-    }
+    return `\n\n**LANGUAGE REQUIREMENT:** Respond in the language the user writes in ` +
+      `(their message or request), not the language of these instructions or of the provided notes.`;
   }
 
   private static getSystemMessage(
@@ -385,12 +213,15 @@ export class AIService {
       hasVisibleBlocks: boolean;
       contextType: 'minimal' | 'focused' | 'comprehensive';
     },
-    conversationHistory: ChatMessage[] = []
+    conversationHistory: ChatMessage[] = [],
+    userMessage: string = ""
   ): string {
     // Get response language setting
-    const responseLanguage =
-      multiProviderSettings.responseLanguage || "English";
-    const languageInstruction = `\n\n**LANGUAGE REQUIREMENT:** Please respond in ${responseLanguage}.`;
+    const languageInstruction = this.getLanguageInstruction(
+      userMessage,
+      customPrompt,
+      conversationHistory
+    );
 
     // Add a consistent citation policy so the assistant includes Roam block UIDs in replies
     const citationPolicy = `\n\n**CITATION POLICY (IMPORTANT):**\n` +
@@ -554,7 +385,9 @@ export class AIService {
     systemMessage: string,
     currentUserMessage: string,
     conversationHistory: ChatMessage[],
+    providerId: string,
     modelName: string,
+    reservedOutputTokens: number,
     context?: string
   ): Array<{ role: string; content: string }> {
     const messages: Array<{ role: string; content: string }> = [];
@@ -563,9 +396,11 @@ export class AIService {
     messages.push({ role: "system", content: systemMessage });
 
     // Get token limit for the model
-    const tokenLimit = this.getModelTokenLimit(modelName);
-    const reservedTokens = 1000; // Reserve tokens for response
-    const availableTokens = tokenLimit - reservedTokens;
+    const tokenLimit = getModelContextWindow(providerId, modelName);
+    // Reserve room for the response, but never more than a quarter of the
+    // window so small-context models still keep conversation history.
+    const reserved = Math.min(reservedOutputTokens, Math.floor(tokenLimit / 4));
+    const availableTokens = Math.max(0, tokenLimit - reserved);
 
     // Keep user message clean - don't mix it with context
     const finalUserMessage = currentUserMessage;
@@ -602,16 +437,22 @@ export class AIService {
       });
     }
 
-    // Add current user message (clean, without context mixed in)
-    messages.push({ role: "user", content: finalUserMessage });
-
-    // NEW OPTIMIZATION: Add context as a separate "user" message at the end
-    // This ensures context is never truncated but doesn't pollute the actual user message
+    // Context goes in its own user message right before the question. It is
+    // never trimmed, and keeping the user's question last lets the model
+    // anchor on it (including its language) rather than on the notes.
     if (context && context.trim()) {
-      messages.push({ 
-        role: "user", 
-        content: `**Please answer based on the following relevant information:**\n\n${context}` 
+      messages.push({
+        role: "user",
+        content: `**Please answer based on the following relevant information:**\n\n${context}`
       });
+    }
+
+    // Template-only requests have no user text; never send an empty message.
+    if (finalUserMessage.trim()) {
+      messages.push({ role: "user", content: finalUserMessage });
+    } else if (messages[messages.length - 1]?.role !== "user") {
+      // Providers require the conversation to end with a user turn.
+      messages.push({ role: "user", content: "Please proceed with the request." });
     }
 
     aiLogger.debug("Context management summary", {
@@ -628,14 +469,6 @@ export class AIService {
   }
 
   /**
-   * Get context window size for a specific model.
-   * Delegates to the centralized tokenLimits module.
-   */
-  private static getModelTokenLimit(modelName: string): number {
-    return getModelContextWindow(undefined, modelName);
-  }
-
-  /**
    * Estimate token count for a given text.
    * Delegates to the centralized tokenLimits module.
    */
@@ -648,44 +481,6 @@ export class AIService {
    */
   static async getOllamaModels(baseUrl?: string): Promise<string[]> {
     return LLMUtil.getOllamaModels(baseUrl);
-  }
-
-  /**
-   * Test Ollama connection and list available models
-   */
-  static async testOllamaConnection(
-    baseUrl?: string
-  ): Promise<{ isConnected: boolean; models?: string[]; error?: string }> {
-    return LLMUtil.testOllamaConnection(baseUrl);
-  }
-
-  static validateSettings(settings: AISettings): {
-    isValid: boolean;
-    error?: string;
-  } {
-    // Ollama doesn't need API key validation
-    if (settings.provider !== "ollama" && !settings.apiKey?.trim()) {
-      return { isValid: false, error: "API key is required" };
-    }
-
-    if (!settings.provider) {
-      return { isValid: false, error: "AI provider is required" };
-    }
-
-    if (!settings.model) {
-      return { isValid: false, error: "AI model is required" };
-    }
-
-    const provider = AI_PROVIDERS.find((p) => p.id === settings.provider);
-    if (!provider) {
-      return { isValid: false, error: "Invalid AI provider" };
-    }
-
-    if (!provider.models.includes(settings.model)) {
-      return { isValid: false, error: "Invalid model for selected provider" };
-    }
-
-    return { isValid: true };
   }
 
   /**
@@ -705,12 +500,11 @@ export class AIService {
       );
 
       const contextMsg = contextMsgIndex >= 0 ? messages[contextMsgIndex] : null;
-      const userMsgIndexBeforeContext = contextMsgIndex > 0
-        ? [...messages].slice(0, contextMsgIndex).map((m, i) => ({ m, i })).reverse().find((x) => x.m.role === "user")?.i
-        : -1;
-      const userMsgBeforeContext = userMsgIndexBeforeContext != null && userMsgIndexBeforeContext >= 0
-        ? messages[userMsgIndexBeforeContext]
-        : null;
+      const lastMessage = messages[messages.length - 1];
+      const userMsgBeforeContext =
+        lastMessage && lastMessage.role === "user" && lastMessage !== contextMsg
+          ? lastMessage
+          : null;
 
       const extractTitles = (text: string): string[] => {
         if (!text) return [];

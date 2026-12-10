@@ -349,18 +349,6 @@ export class PromptBuilder {
     }
   }
 
-  /**
-   * Extract just the plain text without expansions (for display)
-   */
-  static extractPlainText(editorJSON: any): string {
-    try {
-      return this.extractTextFromNode(editorJSON);
-    } catch (error) {
-      console.error('Error extracting plain text:', error);
-      return '';
-    }
-  }
-
   private static extractTextFromNode(node: any): string {
     if (!node) return '';
 

@@ -228,44 +228,4 @@ export class ContextPreservationService {
     }
   }
 
-  /**
-   * Check if two preserved contexts are equivalent
-   */
-  static areContextsEquivalent(context1: PreservedContext, context2: PreservedContext): boolean {
-    return (
-      context1.currentPageUid === context2.currentPageUid &&
-      context1.dailyNoteUid === context2.dailyNoteUid &&
-      JSON.stringify(context1.visibleBlockUids.sort()) === JSON.stringify(context2.visibleBlockUids.sort()) &&
-      JSON.stringify(context1.linkedReferenceUids.sort()) === JSON.stringify(context2.linkedReferenceUids.sort()) &&
-      JSON.stringify(context1.sidebarNoteUids.sort()) === JSON.stringify(context2.sidebarNoteUids.sort()) &&
-      JSON.stringify(context1.visibleDailyNoteUids?.sort()) === JSON.stringify(context2.visibleDailyNoteUids?.sort())
-    );
-  }
-
-  /**
-   * Create a summary of preserved context for display
-   */
-  static summarizePreservedContext(preserved: PreservedContext): string {
-    const parts = [];
-    
-    if (preserved.contextItems) {
-      const pages = preserved.contextItems.filter(item => item.type === 'page').map(item => item.title).filter(Boolean);
-      const dailyNotes = preserved.contextItems.filter(item => item.type === 'dailyNote').map(item => item.title).filter(Boolean);
-      const sidebarNotes = preserved.contextItems.filter(item => item.type === 'sidebarNote').map(item => item.title).filter(Boolean);
-      
-      if (pages.length > 0) parts.push(`${pages.length} page(s)`);
-      if (dailyNotes.length > 0) parts.push(`${dailyNotes.length} daily note(s)`);
-      if (sidebarNotes.length > 0) parts.push(`${sidebarNotes.length} sidebar note(s)`);
-    }
-    
-    if (preserved.visibleBlockUids.length > 0) {
-      parts.push(`${preserved.visibleBlockUids.length} visible block(s)`);
-    }
-    
-    if (preserved.linkedReferenceUids.length > 0) {
-      parts.push(`${preserved.linkedReferenceUids.length} linked reference(s)`);
-    }
-
-    return parts.length > 0 ? parts.join(', ') : 'No context preserved';
-  }
 }

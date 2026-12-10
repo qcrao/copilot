@@ -4,99 +4,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is "Roam Copilot" - a Roam Research extension that provides an AI-powered chat interface similar to Cursor IDE. The extension displays a floating chat window in the bottom-right corner that can be minimized or expanded, and uses page context to provide intelligent responses.
+"Roam Copilot" is a Roam Research extension that adds an AI chat sidebar on the right side of the Roam workspace. It uses the visible page, sidebar notes and referenced blocks as context, and streams answers from the user's chosen model provider.
 
 ## Build Commands
 
-### Build
-
-Every time you make a change to the code, you need to build the extension.
+Every time you make a change to the code, build the extension:
 
 ```bash
-sh build.sh
+sh build.sh          # npm install + roamjs-scripts build --depot (what Roam Depot runs)
+npm run typecheck    # tsc --noEmit
+npm run dev          # roamjs-scripts dev build with watch
 ```
 
-This is the main build command for compiling the Roam extension. It uses `roamjs-scripts build --depot` for proper Roam Research extension packaging.
+`roamjs-scripts` owns the webpack config. It outputs `extension.js` (CSS is inlined via style-loader) and externalizes React, ReactDOM and Blueprint, which Roam provides at runtime. Do not upgrade those packages across major versions; they must match what Roam ships.
 
 ## Architecture
 
-### Core Components
+- **Entry point**: `src/index.tsx` – extension lifecycle (onload/onunload), sidebar container rendering
+- **Settings**: `src/settings.ts` – provider API keys, custom model lists, `saveCurrentModel()` for persisting the selected model
+- **Providers & models**: `src/types.ts` (`AI_PROVIDERS`, `inferProviderFromModel`) and `src/utils/tokenLimits.ts` (context window / output limits resolved by model family)
+- **LLM calls**: `src/utils/llmUtil.ts` – Vercel AI SDK (`ai` v7) streaming; Ollama uses its native `/api/chat` endpoint
+- **Prompting**: `src/services/aiService.ts` – system prompt, history trimming, context message
+- **Context**: `src/services/roamService.ts`, `contextManager.ts`, `contextComposer.ts` – Datalog queries and DOM inspection to build page context
+- **UI**: `src/components/` – `CopilotWidget` (main chat), `ChatInput` (TipTap editor with @ page search, / templates, block drag & drop), `MessageList`, `ModelSelector`
 
-- **Entry Point**: `src/index.tsx` - Main extension lifecycle and widget container management
-- **Components**:
-  - `CopilotWidget`: Main chat interface with minimize/expand functionality
-- **Services**:
-  - `AIService`: Handles API calls to OpenAI, Anthropic, and Grok
-  - `RoamService`: Extracts page content and context for AI prompts
-- **Settings**: AI provider configuration (API keys, models, parameters)
-- **Types**: TypeScript definitions for AI providers, chat messages, and Roam data structures
+### Providers
 
-### Key Architecture Patterns
+OpenAI (Responses API), Anthropic, Google Gemini, DeepSeek via their AI SDK providers; Groq, xAI, Ollama and custom OpenAI-compatible endpoints via `createOpenAI(...).chat()` (Chat Completions). All requests run directly from the browser, so providers must allow CORS (Anthropic needs the `anthropic-dangerous-direct-browser-access` header).
 
-1. **Extension Lifecycle**: Uses Roam's extension API with onload/onunload hooks
-2. **Context-Aware AI**: Automatically extracts visible page content as context for AI conversations
-3. **Multi-Provider Support**: Abstracts AI providers (OpenAI, Anthropic, Grok) behind unified interface
-4. **React Components**: Uses Blueprint.js for consistent Roam styling with custom CSS
-5. **Floating UI**: Fixed-position widget that doesn't interfere with Roam's interface
+The AI SDK providers know which models reject sampling parameters (e.g. `temperature` on reasoning models and recent Claude models) and drop them automatically. Keep the SDK current rather than hand-coding per-model parameter rules.
 
-### Data Flow
+### Updating model lists
 
-1. Extension loads → Settings initialized → Commands registered → Widget rendered
-2. User opens copilot → Page context extracted → Ready for conversation
-3. User sends message → Context + message sent to AI → Response rendered as markdown
-4. Real-time context updates when user changes pages or selects text
-
-## Development Notes
-
-### AI Providers
-
-- **OpenAI**: Standard chat completions API with system messages
-- **Anthropic**: Claude API with separate system/user message handling
-- **Grok**: xAI API compatible with OpenAI format
-
-### Context Extraction
-
-- Extracts current page title and all blocks recursively
-- Gets visible blocks in current viewport
-- Includes selected text if any
-- Formats as structured markdown for AI consumption
-
-### Roam API Usage
-
-- Uses Datalog queries via `roamAlphaAPI.q()` for page and block data
-- DOM inspection for visible content detection
-- Command palette integration for keyboard shortcuts
-
-### UI Framework
-
-- Blueprint.js components for consistency with Roam
-- TailwindCSS for utility styling (with preflight disabled)
-- Custom CSS for chat interface and animations
-- Markdown rendering with syntax highlighting
-
-### Build Output
-
-- `extension.js` - Main bundle (CommonJS format)
-- `extension.css` - Extracted styles with TailwindCSS
-- External dependencies: React, ReactDOM, Blueprint.js from Roam environment
-
-### TypeScript Configuration
-
-- Target: ES2020 with strict mode enabled
-- JSX: React (external dependency)
-- Global Roam API types in `src/global.d.ts`
-- Module system: ESNext with CommonJS output
+1. Edit the provider's `models` array in `src/types.ts` (remove retired models).
+2. Make sure a rule in `MODEL_LIMIT_RULES` (`src/utils/tokenLimits.ts`) covers the new model family; only add values confirmed in official docs.
+3. Saved settings that point at a removed model fall back to another model of the same provider in `loadInitialSettings`.
 
 ## Code Style Guidelines
 
-### Language Requirements
-
-- **All code text must be in English**: Console logs, error messages, comments, and string literals should use English
-- **No Chinese characters in code**: This ensures international compatibility and maintainability
-- **Exception**: User-facing messages that are dynamically generated based on user's language preference may use other languages
-
-### Development Workflow
-
-- Always run `sh build.sh` after making code changes to compile and verify the build
-- Test changes thoroughly before committing
-- Follow existing patterns and architecture when adding new features
+- All code text (comments, logs, error messages, string literals) must be in English; no Chinese characters in code.
+- Follow existing patterns; 2-space indentation, double quotes, semicolons.
+- Run `sh build.sh` after changes. There is no automated test suite; verify flows manually in Roam (sidebar load, provider switching, streaming replies, templates).

@@ -60,11 +60,6 @@ export class UserTemplateService {
     }
   }
 
-  static async loadSettings(): Promise<UserTemplateSettings> {
-    await this.initialize();
-    return this.settings;
-  }
-
   static async saveSettings(settings: UserTemplateSettings): Promise<void> {
     await this.initialize();
     
@@ -182,11 +177,6 @@ export class UserTemplateService {
     await this.saveSettings(currentSettings);
   }
 
-  static async isTemplateHidden(templateId: string): Promise<boolean> {
-    const settings = await this.getSettings();
-    return settings.hiddenCustomTemplates.includes(templateId);
-  }
-
   static async getCustomTemplates(): Promise<CustomPromptTemplate[]> {
     const settings = await this.getSettings();
     return settings.customTemplates;
@@ -219,17 +209,6 @@ export class UserTemplateService {
     return [...visibleOfficialTemplates, ...visibleCustomTemplates];
   }
 
-  static async getTemplateById(id: string): Promise<PromptTemplate | CustomPromptTemplate | null> {
-    const customTemplates = await this.getCustomTemplates();
-    const customTemplate = customTemplates.find(t => t.id === id);
-    if (customTemplate) {
-      return customTemplate;
-    }
-
-    const { PROMPT_TEMPLATES } = require("../data/promptTemplates");
-    return PROMPT_TEMPLATES.find((t: PromptTemplate) => t.id === id) || null;
-  }
-
   // Legacy synchronous methods for backward compatibility
   // These will use cached data if available
   static getSettingsSync(): UserTemplateSettings {
@@ -240,14 +219,6 @@ export class UserTemplateService {
     return this.settings.customTemplates;
   }
 
-  static getVisibleCustomTemplatesSync(): CustomPromptTemplate[] {
-    const { customTemplates, hiddenCustomTemplates } = this.settings;
-    return customTemplates.filter(template => !hiddenCustomTemplates.includes(template.id));
-  }
-
-  static isTemplateHiddenSync(templateId: string): boolean {
-    return this.settings.hiddenCustomTemplates.includes(templateId);
-  }
 }
 
 // Initialize settings on load (don't await here to avoid blocking)

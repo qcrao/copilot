@@ -559,6 +559,30 @@ details[style*="thinking"][open] {
   min-height: 52px; /* reduced height */
 }
 
+.rr-copilot-model-selector-wrapper {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.rr-copilot-setup-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #f5c26b;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #5f4b16;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rr-copilot-setup-hint__title {
+  font-weight: 600;
+}
+
 .rr-copilot-input-actions {
   display: inline-flex;
   align-items: center;

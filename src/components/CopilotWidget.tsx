@@ -15,15 +15,14 @@ import { ContextManager } from "../services/contextManager";
 import type { ContextItem } from "../services/contextManager";
 import { composeUnifiedContext } from "../services/contextComposer";
 import { multiProviderSettings } from "../settings";
-import { AI_PROVIDERS } from "../types";
+import { AI_PROVIDERS, inferProviderFromModel } from "../types";
 import { PROMPT_TEMPLATES } from "../data/promptTemplates";
 import { ChatInput, ChatInputHandle } from "./ChatInput";
 import { ConversationList } from "./ConversationList";
 import { PromptTemplatesGrid } from "./PromptTemplatesGrid";
 import { MessageList } from "./MessageList";
 import { PromptBuilder } from "../utils/promptBuilder";
-import { useMemoryManager } from "../utils/memoryManager";
-import { PerformanceMonitor } from "../utils/performance";
+import { measureAsync } from "../utils/performance";
 import { UI_CONSTANTS } from "../utils/shared/constants";
 
 const VERBOSE_COPILOT_LOGS = false;
@@ -47,7 +46,6 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
   embedMode = "overlay",
 }) => {
   const isSidebar = embedMode === "sidebar";
-  useMemoryManager();
 
   const [state, setState] = useState<CopilotState>({
     isOpen,
@@ -269,11 +267,8 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
         setLastContextUpdate(now);
         copilotDebugLog("🔄 Updating page context...");
 
-        const context = await PerformanceMonitor.measure(
-          "updatePageContext",
-          async () => {
-            return await RoamService.getPageContext();
-          }
+        const context = await measureAsync("updatePageContext", () =>
+          RoamService.getPageContext()
         );
 
         if (!isUnmounting) {
@@ -2381,38 +2376,14 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                   onCopyMessage={handleCopyMessage}
                   copiedMessageIndex={copiedMessageIndex}
                   currentModel={multiProviderSettings.currentModel}
-                  currentProvider={(() => {
-                    const currentModel = multiProviderSettings.currentModel;
-
-                    // First check if the model is in any provider's static models list
-                    const staticProvider = AI_PROVIDERS.find((p) =>
-                      p.models.includes(currentModel)
-                    );
-                    if (staticProvider) {
-                      return staticProvider.id;
-                    }
-
-                    // Use pattern matching to determine provider
-                    const modelLower = currentModel.toLowerCase();
-
-                    if (modelLower.includes("gpt")) return "openai";
-                    if (modelLower.includes("claude")) return "anthropic";
-                    if (
-                      modelLower.includes("llama") &&
-                      !modelLower.includes("meta-llama")
-                    )
-                      return "groq";
-                    if (modelLower.includes("grok")) return "xai";
-                    if (
-                      modelLower.includes("phi") ||
-                      modelLower.includes("meta-llama")
-                    )
-                      return "github";
-                    if (modelLower.includes("gemini")) return "gemini";
-
-                    // Default to ollama for unrecognized models (likely local)
-                    return "ollama";
-                  })()}
+                  currentProvider={
+                    multiProviderSettings.currentModelProvider ||
+                    AI_PROVIDERS.find((p) =>
+                      p.models.includes(multiProviderSettings.currentModel)
+                    )?.id ||
+                    inferProviderFromModel(multiProviderSettings.currentModel) ||
+                    "ollama"
+                  }
                 />
               </>
             )}

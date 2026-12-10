@@ -177,10 +177,4 @@ export class UserService {
     return Math.abs(hash).toString(16).padStart(8, '0');
   }
 
-  /**
-   * Clear user info cache
-   */
-  static clearCache(): void {
-    this.userInfoCache = null;
-  }
 }

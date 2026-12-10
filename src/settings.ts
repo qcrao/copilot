@@ -1,127 +1,110 @@
 // src/settings.ts
 import React from "react";
-import { AISettings, MultiProviderSettings, AI_PROVIDERS } from "./types";
+import { MultiProviderSettings, AI_PROVIDERS, AIProvider } from "./types";
+import { DEFAULT_MAX_COMPLETION_TOKENS } from "./utils/tokenLimits";
 
-function normalizeLocalHttpBaseUrl(baseUrl: string): string {
+export function normalizeLocalHttpBaseUrl(baseUrl: string): string {
   return baseUrl.replace(
     /^https:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/]|$)/i,
     "http://$1"
   );
 }
 
-// Default settings for legacy AISettings
-const DEFAULT_AI_SETTINGS: AISettings = {
-  provider: "openai",
-  model: "gpt-5-mini",
-  apiKey: "",
-  temperature: 0.7,
-  maxTokens: 4096,
-  maxInputTokens: 120000,
-};
+const DEFAULT_TEMPERATURE = 0.7;
+const DEFAULT_MAX_INPUT_TOKENS = 120000;
 
-// Default settings for MultiProviderSettings
-const DEFAULT_MULTI_PROVIDER_SETTINGS: MultiProviderSettings = {
-  currentModel: "gpt-5-mini",
-  temperature: 0.7,
-  maxTokens: 4096,
-  maxInputTokens: 120000,
-  responseLanguage: "English",
+// New multi-provider settings
+export let multiProviderSettings: MultiProviderSettings = {
+  currentModel: "",
+  temperature: DEFAULT_TEMPERATURE,
+  maxInputTokens: DEFAULT_MAX_INPUT_TOKENS,
+  responseLanguage: "",
   apiKeys: {},
   ollamaBaseUrl: "http://localhost:11434",
   customOpenAIBaseUrl: "https://api.openai.com/v1",
   customModels: {},
 };
 
-// New multi-provider settings
-export let multiProviderSettings: MultiProviderSettings = {
-  ...DEFAULT_MULTI_PROVIDER_SETTINGS,
-};
+// Roam extensionAPI handle, captured on load so UI code can persist settings.
+let extensionAPIRef: any = null;
 
-export let aiSettings: AISettings = { ...DEFAULT_AI_SETTINGS };
+/** Persist the selected model (and its provider) so it survives reloads. */
+export function saveCurrentModel(model: string, provider?: string) {
+  multiProviderSettings.currentModel = model;
+  if (provider) {
+    multiProviderSettings.currentModelProvider = provider;
+  }
+  try {
+    extensionAPIRef?.settings.set("copilot-current-model", model);
+    if (provider) {
+      extensionAPIRef?.settings.set("copilot-current-model-provider", provider);
+    }
+  } catch (error) {
+    console.warn("Could not save model setting:", error);
+  }
+}
+
+function parsePositiveNumber(value: unknown, parse: (v: string) => number): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const n = parse(String(value));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
 
 export function loadInitialSettings(extensionAPI: any) {
-  // Load new multi-provider settings
-  const savedCurrentModel = extensionAPI.settings.get("copilot-current-model");
-  const savedTemperature = extensionAPI.settings.get("copilot-temperature");
-  const savedMaxTokens = extensionAPI.settings.get("copilot-max-tokens");
-  const savedMaxInputTokens = extensionAPI.settings.get("copilot-max-input-tokens");
-  const savedResponseLanguage = extensionAPI.settings.get(
-    "copilot-response-language"
-  );
-  const savedOllamaBaseUrl = extensionAPI.settings.get(
-    "copilot-ollama-base-url"
-  );
-  const savedCustomOpenAIBaseUrl = extensionAPI.settings.get(
-    "copilot-custom-openai-base-url"
-  );
-  const savedCurrentModelProvider = extensionAPI.settings.get(
-    "copilot-current-model-provider"
-  );
+  extensionAPIRef = extensionAPI;
+  const get = (key: string) => extensionAPI.settings.get(key);
 
-  // Load API keys for all providers
+  // Load API keys and custom model lists for all providers
   const apiKeys: { [providerId: string]: string } = {};
-  AI_PROVIDERS.forEach((provider) => {
-    const savedKey = extensionAPI.settings.get(
-      `copilot-api-key-${provider.id}`
-    );
-    if (savedKey) {
-      apiKeys[provider.id] = savedKey;
-    }
-  });
-
-  // Load custom models for all providers
   const customModels: { [providerId: string]: string } = {};
   AI_PROVIDERS.forEach((provider) => {
-    const savedCustomModels = extensionAPI.settings.get(
-      `copilot-custom-models-${provider.id}`
-    );
-    if (savedCustomModels) {
-      customModels[provider.id] = savedCustomModels;
-    }
+    const savedKey = get(`copilot-api-key-${provider.id}`);
+    if (savedKey) apiKeys[provider.id] = savedKey;
+    const savedCustomModels = get(`copilot-custom-models-${provider.id}`);
+    if (savedCustomModels) customModels[provider.id] = savedCustomModels;
   });
 
-  // For initial loading, use synchronous model checking
+  // Validate the saved model against currently available models. The saved
+  // model may have been retired or its provider removed; fall back to a model
+  // from the same provider when possible and keep the provider in sync.
   const availableModels = getSyncAvailableModelsWithKeys(apiKeys, customModels);
-  let currentModel = savedCurrentModel || "gpt-5-mini";
+  const savedModel: string = get("copilot-current-model") || "";
+  const savedProvider: string | undefined = get("copilot-current-model-provider") || undefined;
 
-  // If the saved model doesn't have an API key, use the first available model
-  if (!availableModels.some((m) => m.model === currentModel)) {
-    currentModel =
-      availableModels.length > 0 ? availableModels[0].model : "gpt-5-mini";
-  }
+  const match =
+    availableModels.find((m) => m.model === savedModel && m.provider === savedProvider) ||
+    availableModels.find((m) => m.model === savedModel) ||
+    availableModels.find((m) => m.provider === savedProvider) ||
+    availableModels[0];
+
+  // Ollama models are fetched dynamically and are not in the sync list.
+  const keepSavedOllamaModel = savedProvider === "ollama" && !!savedModel;
+
+  const savedTemperature = parseFloat(get("copilot-temperature"));
 
   multiProviderSettings = {
     apiKeys,
-    currentModel,
-    currentModelProvider: savedCurrentModelProvider,
-    temperature: savedTemperature ? parseFloat(savedTemperature) : 0.7,
-    maxTokens: savedMaxTokens ? parseInt(savedMaxTokens) : 4096,
-    maxInputTokens: savedMaxInputTokens ? parseInt(savedMaxInputTokens) : 120000,
-    responseLanguage: savedResponseLanguage || "English",
-    ollamaBaseUrl: savedOllamaBaseUrl || "http://localhost:11434",
+    currentModel: keepSavedOllamaModel ? savedModel : match?.model || "",
+    currentModelProvider: keepSavedOllamaModel ? "ollama" : match?.provider,
+    temperature:
+      Number.isFinite(savedTemperature) && savedTemperature >= 0 && savedTemperature <= 1
+        ? savedTemperature
+        : DEFAULT_TEMPERATURE,
+    // Undefined unless the user set it; a provider-specific default applies then.
+    maxTokens: parsePositiveNumber(get("copilot-max-tokens"), parseInt),
+    maxInputTokens:
+      parsePositiveNumber(get("copilot-max-input-tokens"), parseInt) ?? DEFAULT_MAX_INPUT_TOKENS,
+    responseLanguage: (get("copilot-response-language") || "").trim(),
+    ollamaBaseUrl: get("copilot-ollama-base-url") || "http://localhost:11434",
     customOpenAIBaseUrl: normalizeLocalHttpBaseUrl(
-      savedCustomOpenAIBaseUrl || "https://api.openai.com/v1"
+      get("copilot-custom-openai-base-url") || "https://api.openai.com/v1"
     ),
     customModels,
-  };
-
-  // Keep legacy settings for backward compatibility
-  const savedProvider = extensionAPI.settings.get("copilot-provider");
-  const savedModel = extensionAPI.settings.get("copilot-model");
-  const savedApiKey = extensionAPI.settings.get("copilot-api-key");
-
-  aiSettings = {
-    provider: savedProvider || DEFAULT_AI_SETTINGS.provider,
-    model: savedModel || DEFAULT_AI_SETTINGS.model,
-    apiKey: savedApiKey || DEFAULT_AI_SETTINGS.apiKey,
-    temperature:
-      multiProviderSettings.temperature || DEFAULT_AI_SETTINGS.temperature,
-    maxTokens: multiProviderSettings.maxTokens || DEFAULT_AI_SETTINGS.maxTokens,
   };
 }
 
 // Helper function to get models for a provider (custom or default)
-function getProviderModels(provider: any, customModels: { [providerId: string]: string }): string[] {
+function getProviderModels(provider: AIProvider, customModels: { [providerId: string]: string }): string[] {
   // Check if there are custom models for this provider
   const customModelList = customModels[provider.id];
   if (customModelList && customModelList.trim()) {
@@ -481,16 +464,16 @@ export function initPanelConfig(extensionAPI: any) {
           {},
           "Language for AI responses",
           React.createElement("br"),
-          React.createElement("small", {}, "You can enter any language (e.g., English, Chinese, Japanese, French, etc.)")
+          React.createElement("small", {}, "Leave empty to reply in the language you write in. Or enter a fixed language (e.g., English, Chinese, Japanese).")
         ),
         action: {
           type: "input",
-          placeholder: "English",
-          value: multiProviderSettings.responseLanguage || "English",
+          placeholder: "Auto (match your message)",
+          value: multiProviderSettings.responseLanguage || "",
           onChange: (evt: any) => {
             const value = evt?.target?.value;
             if (value !== undefined) {
-              multiProviderSettings.responseLanguage = value || "English";
+              multiProviderSettings.responseLanguage = value.trim();
               extensionAPI.settings.set("copilot-response-language", multiProviderSettings.responseLanguage);
             }
           },
@@ -519,11 +502,11 @@ export function initPanelConfig(extensionAPI: any) {
       {
         id: "copilot-max-tokens",
         name: "Max Output Tokens",
-        description: "Maximum number of tokens in response",
+        description: "Maximum number of tokens in a response (includes thinking tokens for reasoning models; clamped to each model's limit)",
         action: {
           type: "input",
-          placeholder: "4096",
-          value: multiProviderSettings.maxTokens?.toString(),
+          placeholder: String(DEFAULT_MAX_COMPLETION_TOKENS),
+          value: multiProviderSettings.maxTokens?.toString() || "",
           onChange: (evt: any) => {
             const value = evt?.target?.value;
             if (!value) return;

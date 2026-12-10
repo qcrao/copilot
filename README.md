@@ -11,7 +11,7 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 
 - 🧠 **Context-Aware Intelligence** - Automatically understands your current page content
 - 🏠 **Privacy-First with Local AI** - Full support for local models via Ollama
-- ⚡ **Multi-Provider Support** - OpenAI, Anthropic, Grok, DeepSeek, Qwen, Gemini, Groq, XAI, Ollama, and custom models
+- ⚡ **Multi-Provider Support** - OpenAI, Anthropic, Google Gemini, xAI Grok, DeepSeek, Groq, Ollama, and any OpenAI-compatible endpoint
 - 🎯 **User-friendly Interface** - Resizable window on the right side of your main workspace
 
 ![](https://github.com/qcrao/copilot/blob/main/assets/hero.png?raw=true)
@@ -27,7 +27,7 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 ### 🏠 **Privacy & Control**
 
 - **Local AI Models** - Run powerful models privately via Ollama. Your data stays where you want it
-- **Multiple Providers** - OpenAI, Anthropic, Grok, or custom endpoints
+- **Multiple Providers** - OpenAI, Anthropic, Gemini, Grok, DeepSeek, Groq, or custom OpenAI-compatible endpoints
 
 ### 💬 **Intuitive Chat Experience**
 
@@ -57,7 +57,7 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 ### Installation from Roam Depot
 
 1. **Install from Roam Depot** - Search for "Roam Copilot" in your Roam Research extensions
-2. **Configure Your AI Provider** - Add API keys for OpenAI, Anthropic, or Grok in settings
+2. **Configure Your AI Provider** - Add an API key for any supported provider in settings (or point it at a local Ollama)
 3. **Start Chatting** - Click the lightbulb icon in the bottom-right corner
 
 ### Prerequisites
