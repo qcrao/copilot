@@ -2398,7 +2398,9 @@ export const CopilotWidget: React.FC<CopilotWidgetProps> = ({
                 onRemove={() => setSkillTarget(null)}
                 title={skillTarget.text}
               >
-                Run a skill on “{blockSnippet(skillTarget.text, 40)}”
+                {skillTarget.uids && skillTarget.uids.length > 1
+                  ? `Run a skill on ${skillTarget.uids.length} selected blocks`
+                  : `Run a skill on “${blockSnippet(skillTarget.text, 40)}”`}
               </Tag>
             </div>
           )}

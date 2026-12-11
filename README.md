@@ -1,7 +1,7 @@
 # Roam Copilot
 
-[![Watch the video](https://github.com/qcrao/copilot/blob/main/assets/demo-cover.png?raw=true)](https://youtu.be/SaAvypfKgUo)
-👆 [Click to watch the demo video](https://youtu.be/SaAvypfKgUo)
+[![Watch the 2-minute intro](https://github.com/qcrao/copilot/blob/main/assets/intro-cover.png?raw=true)](https://github.com/qcrao/copilot/raw/main/assets/roam-copilot-intro.mp4)
+▶️ [Watch the 2-minute intro](https://github.com/qcrao/copilot/raw/main/assets/roam-copilot-intro.mp4): ask your graph, look back over a month, right-click a block, skills, memory and more
 
 🚀 **Transform your Roam Research experience with AI-powered insights**
 
@@ -40,9 +40,10 @@ Roam Copilot brings the power of advanced AI directly into your Roam workspace. 
 ### ⚡ **Skills**
 
 - **Built-in skills** - Meeting notes, Plan next actions, Find connections, Reflect, Brainstorm, Research questions. They search your graph and can propose blocks to write back, which you review before anything changes
-- **Your own skills** - A skill is just a Roam page under `Copilot/Skills/`: write what you want done, run it from the home screen or with `/`
+- **Your own skills** - A skill is just a Roam page under `Copilot/Skills/`: write what you want done, run it from the home screen or with `/`. The whole skill (a `Description:` line, then the instruction) sits in one code block, easy to edit, copy or share; older skill pages can be converted with "Roam Copilot: Convert skill pages to one code block" in the command palette
 - **Customize a built-in** - Copy it to an editable page and change it in Roam
-- **Run a skill on a block** - Right-click a bullet → Extensions → "Copilot: Run skill…" and pick a skill; the block is what the skill works on
+- **Run a skill on a block** - Right-click a bullet → Extensions → "Copilot: Run skill…" and pick a skill; the block is what the skill works on. Select several blocks first to run it on all of them (Plugins in the multi-select menu)
+- **Weekly review and Remember** - Built-ins that review your last 7 daily notes, or save what's worth remembering from a chat
 - **Coming from custom templates?** They turn into skill pages in one click; the old templates are hidden, not deleted
 
 ## 🚀 Quick Start
@@ -126,6 +127,8 @@ curl -fsSL https://public.qcrao.com/rr-copilot/cleanup_ollama_cors.sh | bash
 ### Chat Interface
 
 - **🔄 Auto-Context** - Your current page content is automatically included
+- **🧠 Memory** - See, add and forget what Copilot knows about you, right on the home screen
+- **💰 Usage** - Tokens and estimated cost under every reply; long chats keep a short digest of older turns
 - **📚 Chat History** - Search titles and message text, and clean up in bulk (pick conversations, or everything not updated in 30 or 90 days)
 - **➕ New Conversations** - Start fresh chats anytime
 - **🔽 Minimize/Expand** - Keep it out of the way when not needed

@@ -1,10 +1,11 @@
 // src/components/HomePanel.tsx
 // What the chat shows before the first message: a welcome line for people
-// without skills of their own yet, then the skills (theirs and built-in).
+// without skills of their own yet, then the skills (theirs and built-in) and what Copilot remembers.
 import React, { useState } from "react";
 import { Icon } from "@blueprintjs/core";
 import { Skill, listSkills } from "../services/skills";
 import { SkillsSection } from "./SkillsSection";
+import { MemorySection } from "./MemorySection";
 
 interface HomePanelProps {
   onRunSkill: (skill: Skill) => void;
@@ -23,6 +24,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({ onRunSkill }) => {
         </div>
       )}
       <SkillsSection onRunSkill={onRunSkill} onSkillCountChange={setSkillCount} />
+      <MemorySection />
     </div>
   );
 };

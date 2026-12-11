@@ -26,7 +26,9 @@ function openPage(title: string) {
 const BLOCK_REF = /\(\(([^()\s]+)\)\)/g;
 
 /** Text with each ((uid)) shown as the referenced block's text, as Roam renders it. */
-const WithRefs: React.FC<{ text: string }> = ({ text }) => {
+const WithRefs: React.FC<{ text: string }> = ({ text: raw }) => {
+  // Show TODO/DONE markers as checkboxes, as Roam will render them
+  const text = raw.replace(/\{\{\[\[TODO\]\]\}\}\s*/g, "☐ ").replace(/\{\{\[\[DONE\]\]\}\}\s*/g, "☑ ");
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(BLOCK_REF)) {

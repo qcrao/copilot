@@ -38,7 +38,11 @@ function snippetAround(text: string, query: string): string {
   if (at < 0) return "";
   const start = Math.max(0, at - 24);
   const end = Math.min(text.length, at + query.length + 40);
-  const body = text.slice(start, end).replace(/\s+/g, " ").trim();
+  const body = text
+    .slice(start, end)
+    .replace(/\(\([A-Za-z0-9_-]{9}\)\)/g, "") // block refs mean nothing out of context
+    .replace(/\s+/g, " ")
+    .trim();
   return `${start > 0 ? "…" : ""}${body}${end < text.length ? "…" : ""}`;
 }
 

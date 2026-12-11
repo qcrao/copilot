@@ -40,6 +40,21 @@ interface BlockLocation {
 }
 
 const blockLocationCache = new Map<string, BlockLocation>();
+const pageTitleCache = new Map<string, string | null>();
+
+/** Title of the page with this uid, or null when the uid is a block. Models sometimes cite a page uid. */
+function getPageTitle(uid: string): string | null {
+  if (pageTitleCache.has(uid)) return pageTitleCache.get(uid) ?? null;
+  let title: string | null = null;
+  try {
+    const roamAPI = (window as any).roamAlphaAPI;
+    title = roamAPI?.q?.(`[:find ?t . :in $ ?u :where [?p :block/uid ?u] [?p :node/title ?t]]`, uid) || null;
+  } catch {
+    title = null;
+  }
+  if (title) pageTitleCache.set(uid, title);
+  return title;
+}
 
 /** Page title and direct parent text of a block, for the citation card breadcrumb. */
 function getBlockLocation(uid: string): BlockLocation {
@@ -189,6 +204,15 @@ const BlockReference: React.FC<{
           }
         }
 
+        // The uid may belong to a page rather than a block
+        if (!blockFound) {
+          const title = getPageTitle(uid);
+          if (title) {
+            blockContent = title;
+            blockFound = true;
+          }
+        }
+
         // Method 2: Fallback to pull API if query failed
         if (!blockFound) {
           try {
@@ -314,6 +338,15 @@ const BlockReference: React.FC<{
       }
     };
 
+    if (roamAPI && getPageTitle(uid)) {
+      try {
+        roamAPI.ui.mainWindow.openPage({ page: { uid } });
+        return;
+      } catch (pageError) {
+        console.warn('Opening the cited page failed:', pageError);
+      }
+    }
+
     if (roamAPI) {
       try {
         roamAPI.ui.mainWindow.openBlock({ block: { uid } });
@@ -381,7 +414,8 @@ const BlockReference: React.FC<{
       );
     }
 
-    const location = getBlockLocation(uid);
+    const pageTitle = getPageTitle(uid);
+    const location = pageTitle ? { page: "Page" } : getBlockLocation(uid);
     return (
       <div className="rr-copilot-cite-card">
         {location.page && (
@@ -394,7 +428,7 @@ const BlockReference: React.FC<{
           {blockContent.length > 280 ? blockContent.substring(0, 280) + '…' : blockContent}
         </div>
         <div className="rr-copilot-cite-actions">
-          <button type="button" onClick={handleClick}>Open block</button>
+          <button type="button" onClick={handleClick}>{pageTitle ? "Open page" : "Open block"}</button>
           <button
             type="button"
             onClick={(e) => {
@@ -701,6 +735,13 @@ export const EnhancedMessageRenderer: React.FC<EnhancedMessageRendererProps> = (
       .replace(/^\s*\n/gm, '\n') // Remove lines that only contain whitespace
       .replace(/\n\s*\n\s*\n/g, '\n\n') // Collapse multiple empty lines to single empty line
       .replace(/\s+$/, '') // Remove all trailing whitespace
+      // A block ref wrapped in backticks and/or parentheses ("(`((uid))`)",
+      // "(((uid)))") is still just a citation, not code
+      .replace(/\(?`\(\(([A-Za-z0-9_-]{9})\)\)`\)?/g, '(($1))')
+      .replace(/\(\(\(([A-Za-z0-9_-]{9})\)\)\)/g, '(($1))')
+      // Roam TODO/DONE markers read better as checkboxes than as raw markup
+      .replace(/\{\{\[\[TODO\]\]\}\}\s*/g, '☐ ')
+      .replace(/\{\{\[\[DONE\]\]\}\}\s*/g, '☑ ')
       // Convert plain image URLs to markdown image syntax
       .replace(/(?<!\!\[.*?\]\()(?<!\]\()(?<!\()(?<!\[)(https?:\/\/[^\s<>\[\]]+\.(?:jpg|jpeg|png|gif|webp|svg|bmp|tiff|ico)(?:\?[^\s<>\[\]]*)?(?:#[^\s<>\[\]]*)?)/gi, '![Image]($1)')
       // Handle images that are on their own line

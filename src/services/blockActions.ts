@@ -29,8 +29,25 @@ export function takePendingCopilotRun(): CopilotRunRequest | null {
 export const COPILOT_SKILL_PICK_EVENT = "rr-copilot-skill-pick";
 
 export interface SkillTarget {
+  /** The first block; with several blocks, `uids` lists them all. */
   uid: string;
+  /** The block's text, or an outline of every selected block. */
   text: string;
+  uids?: string[];
+}
+
+/** One target for several selected blocks: their text as an outline, in order. */
+export function multiBlockTarget(uids: string[]): SkillTarget | null {
+  const blocks = uids
+    .map((uid) => ({ uid, text: getBlockText(uid) }))
+    .filter((b): b is { uid: string; text: string } => !!b.text?.trim());
+  if (!blocks.length) return null;
+  if (blocks.length === 1) return blocks[0];
+  return {
+    uid: blocks[0].uid,
+    uids: blocks.map((b) => b.uid),
+    text: blocks.map((b) => `- ${b.text}`).join("\n"),
+  };
 }
 
 let pendingSkillPick: { target: SkillTarget | null } | null = null;

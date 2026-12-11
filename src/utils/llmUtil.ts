@@ -28,6 +28,8 @@ export interface LLMStreamChunk {
     promptTokens?: number;
     completionTokens?: number;
     totalTokens?: number;
+    /** Billed input over every step of a tool loop (promptTokens is the last step only). */
+    totalInputTokens?: number;
   };
   error?: string;
   /** Present when a tool call starts or finishes. */
@@ -313,6 +315,7 @@ export class LLMUtil {
                   promptTokens !== undefined && completionTokens !== undefined
                     ? promptTokens + completionTokens
                     : part.totalUsage.totalTokens,
+                totalInputTokens: part.totalUsage.inputTokens,
               },
             };
             break;

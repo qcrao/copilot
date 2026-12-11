@@ -2972,8 +2972,8 @@ body.rr-copilot-theme-dark .rr-copilot-model-menu .bp3-menu-header .bp3-heading 
 .rr-copilot-proposal-text {
   padding: 0 2px;
   border-radius: 2px;
-  background: #fbea9c;
-  color: #4d3b00;
+  background: #fdf3c4;
+  color: #3d3000;
   white-space: pre-wrap;
   word-break: break-word;
   box-decoration-break: clone;
@@ -3227,8 +3227,7 @@ body.rr-copilot-theme-dark .rr-copilot-model-menu .bp3-menu-header .bp3-heading 
   color: var(--rc-text-muted, #5c7080);
 }
 
-.rr-copilot-skills-new,
-.rr-copilot-memory-link {
+.rr-copilot-skills-new {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3242,19 +3241,9 @@ body.rr-copilot-theme-dark .rr-copilot-model-menu .bp3-menu-header .bp3-heading 
   cursor: pointer;
 }
 
-.rr-copilot-skills-new:hover,
-.rr-copilot-memory-link:not(:disabled):hover {
+.rr-copilot-skills-new:hover {
   background: var(--rc-bg-subtle, #f3f4f6);
   color: var(--rc-text, #393a3d);
-}
-
-.rr-copilot-memory-link {
-  margin-top: 4px;
-  padding-left: 0;
-}
-
-.rr-copilot-memory-link:disabled {
-  cursor: default;
 }
 
 .rr-copilot-skills-list {
@@ -3556,4 +3545,67 @@ body.rr-copilot-theme-dark .rr-copilot-cleanup-menu .bp3-menu-item-label {
   font-size: 12px;
   min-height: 24px;
   padding: 0 8px;
+}
+
+/* Tokens and estimated cost next to a reply */
+.rr-copilot-usage {
+  font-size: 11px;
+  color: var(--rc-text-faint, #9aa0a6);
+  white-space: nowrap;
+  margin-right: 4px;
+}
+
+/* Memory on the home screen */
+.rr-copilot-memory {
+  margin-top: 14px;
+}
+
+.rr-copilot-memory-empty {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rc-text-muted, #5c7080);
+}
+
+.rr-copilot-memory-list {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  border: 1px solid var(--rc-border, #e1e4e8);
+  border-radius: 8px;
+  background: var(--rc-bg, #fff);
+}
+
+.rr-copilot-memory-fact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  font-size: 12.5px;
+  color: var(--rc-text, #24292f);
+}
+
+.rr-copilot-memory-fact + .rr-copilot-memory-fact {
+  border-top: 1px solid var(--rc-border, #eef0f2);
+}
+
+.rr-copilot-memory-fact > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-copilot-memory-forget {
+  opacity: 0;
+}
+
+.rr-copilot-memory-fact:hover .rr-copilot-memory-forget,
+.rr-copilot-memory-forget:focus {
+  opacity: 1;
+}
+
+.rr-copilot-memory-input {
+  margin-top: 2px;
 }

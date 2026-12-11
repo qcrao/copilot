@@ -1,8 +1,9 @@
 // src/services/skills.ts
-// Skills are Roam pages titled "Copilot/Skills/<name>". The page outline is
-// the instruction; an optional "Description:: ..." block labels it in menus.
-// New and migrated skills keep the instruction in one code block, so it can be
-// copied out (or pasted in) verbatim and Roam doesn't render its syntax.
+// Skills are Roam pages titled "Copilot/Skills/<name>". New and migrated
+// skills are one code block: a "Description: ..." first line that labels the
+// skill in menus, then the instruction. The whole skill can be copied out (or
+// pasted in) verbatim and Roam doesn't render its syntax. Older pages use a
+// "Description:: ..." block plus plain outline blocks, which still work.
 // Running a skill sends the instruction as the user's request, so the model
 // can use the graph tools and propose writes like any other request.
 import { CopilotRunRequest, blockSnippet } from "./blockActions";
@@ -57,6 +58,28 @@ const DESCRIPTION_RE = /^description::\s*/i;
 
 const isDescription = (node: OutlineNode) => DESCRIPTION_RE.test(node.text.trim());
 
+// Inside a code block: an optional first "Description:" line, then the instruction
+const CODE_DESCRIPTION_RE = /^\s*description::?[ \t]*([^\n]*)\n?/i;
+// Notes for the writer (like the variables hint); never sent to the model
+const COMMENT_RE = /<!--[\s\S]*?-->/g;
+
+/** Split a code block body into its description line and the instruction. */
+function splitCodeSkill(body: string): { description: string; instruction: string } {
+  const match = body.match(CODE_DESCRIPTION_RE);
+  if (!match) return { description: "", instruction: body };
+  return { description: match[1].trim(), instruction: body.slice(match[0].length) };
+}
+
+function skillDescription(nodes: OutlineNode[]): string {
+  const block = nodes.find(isDescription);
+  if (block) return block.text.trim().replace(DESCRIPTION_RE, "");
+  for (const node of nodes) {
+    const code = codeBlockBody(node.text);
+    if (code !== null) return splitCodeSkill(code).description;
+  }
+  return "";
+}
+
 export function listSkills(): Skill[] {
   let rows: any[] = [];
   try {
@@ -72,12 +95,11 @@ export function listSkills(): Skill[] {
   return rows
     .filter((row) => typeof row?.[0] === "string" && row[0].length > SKILL_PREFIX.length)
     .map(([title, uid]: [string, string]) => {
-      const descriptionNode = readPageTree(title).find(isDescription);
       return {
         uid,
         title,
         name: title.slice(SKILL_PREFIX.length),
-        description: descriptionNode ? descriptionNode.text.trim().replace(DESCRIPTION_RE, "") : "",
+        description: skillDescription(readPageTree(title)),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -87,8 +109,8 @@ export interface SkillVariables {
   pageTitle?: string;
   selection?: string;
   now?: Date;
-  /** A block the skill runs on (block menu "Run skill…"); also fills {selection}. */
-  block?: { uid: string; text: string };
+  /** Block(s) the skill runs on (block menu "Run skill…"); also fills {selection}. */
+  block?: { uid: string; text: string; uids?: string[] };
 }
 
 /**
@@ -130,8 +152,9 @@ const codeBlockBody = (text: string): string | null => {
 function instructionText(nodes: OutlineNode[], level = 0): string {
   return nodes
     .map((node) => {
-      const code = codeBlockBody(node.text);
-      if (code === null) return outlineText([node], level);
+      const body = codeBlockBody(node.text);
+      if (body === null) return outlineText([node], level);
+      const code = splitCodeSkill(body).instruction;
       const kids = instructionText(node.children, level);
       return kids ? `${code}\n${kids}` : code;
     })
@@ -139,10 +162,13 @@ function instructionText(nodes: OutlineNode[], level = 0): string {
     .join("\n");
 }
 
-/** The skill's instruction (its outline without the description), or null if empty. */
+/** The skill's instruction (without the description and comments), or null if empty. */
 export function readSkillInstruction(title: string): string | null {
-  const text = instructionText(readPageTree(title).filter((node) => !isDescription(node)));
-  return text.trim() ? text : null;
+  const text = instructionText(readPageTree(title).filter((node) => !isDescription(node)))
+    .replace(COMMENT_RE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text ? text : null;
 }
 
 /**
@@ -155,15 +181,23 @@ export function buildSkillRequest(
   extra?: string
 ): CopilotRunRequest | null {
   const target = vars.block;
+  const many = target?.uids && target.uids.length > 1 ? target.uids : null;
   const display =
     `Skill: ${skill.name}` +
-    (target ? ` on “${blockSnippet(target.text)}” ((${target.uid}))` : "") +
+    (many
+      ? ` on ${many.length} blocks`
+      : target
+        ? ` on “${blockSnippet(target.text)}” ((${target.uid}))`
+        : "") +
     (extra?.trim() ? ` — ${extra.trim()}` : "");
-  // The target block goes in its own tag; aiService reads it for the reply language
+  // The target goes in its own tag; aiService reads it for the reply language
+  const where = many
+    ? `these blocks ${many.map((uid) => `((${uid}))`).join(" ")} (together they are the selection)`
+    : `block ((${target?.uid})) (this is the selection)`;
   const note =
     (target
-      ? `\n\nRun it on block ((${target.uid})) (this is the selection). If you can read the graph, ` +
-        `read it with read_block to include its child blocks. Its text:\n` +
+      ? `\n\nRun it on ${where}. If you can read the graph, ` +
+        `read ${many ? "them" : "it"} with read_block to include child blocks. The text:\n` +
         `<target-block>\n${target.text}\n</target-block>`
       : "") + (extra?.trim() ? `\n\nThe user added: ${extra.trim()}` : "");
   if (skill.builtin) {
@@ -190,19 +224,21 @@ export function buildSkillRequest(
 
 const VARIABLES_HINT =
   "Variables: {page} the page I have open, {today} today's daily note, {date} today's date, {selection} the text I selected.";
-const FORMAT_HINT =
-  "The instruction is the code block below, so you can copy it out or paste one in. Plain blocks work too.";
+// Kept in the code block as a comment, which is stripped before sending
+const HINT_COMMENT =
+  `<!-- The first line labels the skill in menus; the rest is the instruction. ${VARIABLES_HINT} Comments like this one are not sent. -->`;
 
 /** A Roam code block holding the instruction verbatim (no newline before the closing fence). */
 const toCodeBlock = (body: string) => "```markdown\n" + body.replace(/\s+$/, "") + "```";
 
-// [text, children]. The hints sit under Description, which is never sent to
-// the model, so their braces aren't filled in.
+// [text, children]. The hints are never sent to the model, so their braces
+// aren't filled in.
 type SkillOutline = Array<[string, string[]]>;
 
 const skillOutline = (description: string, instruction: string): SkillOutline => {
+  const oneLine = description.replace(/\s+/g, " ").trim();
   // A fence inside the text would end the code block early; use plain blocks then
-  if (instruction.includes("```")) {
+  if (instruction.includes("```") || oneLine.includes("```")) {
     return [
       [`Description:: ${description}`, [VARIABLES_HINT]],
       ...instruction
@@ -211,10 +247,7 @@ const skillOutline = (description: string, instruction: string): SkillOutline =>
         .map((line): [string, string[]] => [line.trim(), []]),
     ];
   }
-  return [
-    [`Description:: ${description}`, [VARIABLES_HINT, FORMAT_HINT]],
-    [toCodeBlock(instruction), []],
-  ];
+  return [[toCodeBlock(`Description: ${oneLine}\n${HINT_COMMENT}\n\n${instruction.trim()}`), []]];
 };
 
 const STARTER = skillOutline(
@@ -245,6 +278,32 @@ async function writeSkillPage(name: string, outline: SkillOutline): Promise<stri
     }
   }
   return title;
+}
+
+/**
+ * Rewrite older skill pages (a "Description::" block plus plain outline
+ * blocks) as one code block. The outline is kept as indented "- " lines.
+ * Pages already in a code block, or whose text holds a fence, are left alone.
+ * Returns the titles that were converted.
+ */
+export async function convertSkillPagesToCodeBlock(): Promise<string[]> {
+  const api = window.roamAlphaAPI;
+  const converted: string[] = [];
+  for (const skill of listSkills()) {
+    const nodes = readPageTree(skill.title);
+    if (nodes.length === 1 && codeBlockBody(nodes[0].text) !== null) continue;
+    const instruction = instructionText(nodes.filter((node) => !isDescription(node))).trim();
+    if (!instruction) continue;
+    const outline = skillOutline(skill.description || skill.name, instruction);
+    if (outline.length !== 1) continue;
+    await api.createBlock({
+      location: { "parent-uid": skill.uid, order: 0 },
+      block: { string: outline[0][0], uid: api.util.generateUID() },
+    });
+    for (const node of nodes) await api.deleteBlock({ block: { uid: node.uid } });
+    converted.push(skill.title);
+  }
+  return converted;
 }
 
 /** Create a new skill page from a starter outline and open it. Returns its title. */

@@ -1,6 +1,6 @@
 // src/components/SkillsSection.tsx
 // The home screen's skills: the user's own (pages under Copilot/Skills/), the
-// built-ins they haven't replaced, and the memory link. Skill pages live in
+// built-ins they haven't replaced. Skill pages live in
 // the graph, so the list is re-read when the user comes back to the window.
 import React, { useCallback, useEffect, useState } from "react";
 import { Button, Icon } from "@blueprintjs/core";
@@ -13,7 +13,6 @@ import {
   moveCustomTemplatesToSkills,
 } from "../services/skills";
 import { readLegacyTemplates } from "../services/legacyTemplates";
-import { MEMORY_PAGE, memoryEnabled, readMemory } from "../services/memory";
 import { openPage } from "../services/copilotPages";
 
 interface SkillsSectionProps {
@@ -43,7 +42,7 @@ const writeFlag = (key: string, value: boolean) => {
   }
 };
 
-const usePersistentFlag = (key: string): [boolean, () => void] => {
+export const usePersistentFlag = (key: string): [boolean, () => void] => {
   const [value, setValue] = useState(() => readFlag(key));
   const toggle = useCallback(() => {
     setValue((prev) => {
@@ -95,18 +94,17 @@ const SkillRow: React.FC<{
 export const SkillsSection: React.FC<SkillsSectionProps> = ({ onRunSkill, onSkillCountChange }) => {
   const [skills, setSkills] = useState<Skill[]>(() => listSkills());
   const [builtins, setBuiltins] = useState<Skill[]>(() => listBuiltinSkills());
-  const [memoryCount, setMemoryCount] = useState(0);
   const [legacyCount, setLegacyCount] = useState(0);
   const [isMoving, setIsMoving] = useState(false);
   const [collapsed, toggleCollapsed] = usePersistentFlag(COLLAPSED_KEY);
   const [builtinCollapsed, toggleBuiltinCollapsed] = usePersistentFlag(BUILTIN_COLLAPSED_KEY);
   const [showAll, setShowAll] = useState(false);
+  const [showAllBuiltins, setShowAllBuiltins] = useState(false);
 
   const refresh = useCallback(() => {
     const own = listSkills();
     setSkills(own);
     setBuiltins(listBuiltinSkills(own));
-    setMemoryCount(memoryEnabled() ? readMemory().count : 0);
   }, []);
 
   const refreshLegacy = useCallback(() => {
@@ -232,25 +230,29 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({ onRunSkill, onSkil
                 {builtinCollapsed && <span className="rr-copilot-section-count">{builtins.length}</span>}
               </button>
               {!builtinCollapsed && (
-                <div className="rr-copilot-skills-list">
-                  {builtins.map((skill) => (
-                    <SkillRow key={skill.uid} skill={skill} onRun={onRunSkill} />
-                  ))}
-                </div>
+                <>
+                  <div className="rr-copilot-skills-list">
+                    {(showAllBuiltins ? builtins : builtins.slice(0, VISIBLE_SKILLS)).map((skill) => (
+                      <SkillRow key={skill.uid} skill={skill} onRun={onRunSkill} />
+                    ))}
+                  </div>
+                  {builtins.length > VISIBLE_SKILLS && (
+                    <Button
+                      minimal
+                      small
+                      className="rr-copilot-section-action rr-copilot-skills-more"
+                      rightIcon={showAllBuiltins ? "chevron-up" : "chevron-down"}
+                      text={showAllBuiltins ? "Show fewer" : `Show ${builtins.length - VISIBLE_SKILLS} more`}
+                      onClick={() => setShowAllBuiltins((prev) => !prev)}
+                    />
+                  )}
+                </>
               )}
             </>
           )}
         </>
       )}
 
-      {memoryEnabled() && (
-        <button type="button" className="rr-copilot-memory-link" onClick={() => openPage(MEMORY_PAGE)} disabled={!memoryCount}>
-          <Icon icon="bookmark" size={12} />
-          {memoryCount
-            ? `Copilot remembers ${memoryCount} thing${memoryCount === 1 ? "" : "s"} about you`
-            : "Copilot has no memories yet. Tell it what to remember."}
-        </button>
-      )}
     </div>
   );
 };

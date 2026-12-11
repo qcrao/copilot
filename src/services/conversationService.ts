@@ -257,6 +257,7 @@ export class ConversationService {
               model: messageData.model,           // Include model information
               modelProvider: messageData.modelProvider,  // Include model provider information
               steps: Array.isArray(messageData.steps) ? messageData.steps : undefined,
+              usage: messageData.usage && typeof messageData.usage === "object" ? messageData.usage : undefined,
               // A save can land mid-apply. Don't offer it again (that could write twice).
               proposals: Array.isArray(messageData.proposals)
                 ? messageData.proposals.map((p: any) =>

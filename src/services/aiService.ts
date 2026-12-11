@@ -24,6 +24,9 @@ export function graphToolsEnabledFor(providerId: string | undefined): boolean {
   return multiProviderSettings.graphTools !== false && !!providerId && TOOL_CAPABLE_PROVIDERS.has(providerId);
 }
 
+/** Upper bound for the digest of older turns in a long conversation. */
+const DIGEST_MAX_TOKENS = 1500;
+
 // Default universal assistant prompt
 const UNIVERSAL_ASSISTANT_PROMPT = `You are an intelligent note assistant designed to help with various knowledge work tasks. Your role is to provide helpful, contextual assistance based on the user's notes and current needs.
 
@@ -288,7 +291,7 @@ export class AIService {
 
     // Add a consistent citation policy so the assistant includes Roam block UIDs in replies
     const citationPolicy = `\n\n**CITATION POLICY (IMPORTANT):**\n` +
-      `- When you use or paraphrase specific content from the context, include its Roam block reference in the exact format ((UID)).\n` +
+      `- When you use or paraphrase specific content from the context, include its Roam block reference in the exact format ((UID)), as plain text: never inside backticks or extra parentheses.\n` +
       `- Use only UIDs that appear in the provided context, the user's message, or tool results. Never invent UIDs.\n` +
       `- For ideas synthesized from multiple blocks, you may append multiple references, e.g. ((uid1)) ((uid2)).\n` +
       `- If no specific source block applies, omit block citations rather than guessing.\n`;
@@ -483,6 +486,15 @@ export class AIService {
       usedTokens += messageTokens;
     }
 
+    // Turns that didn't fit go in as a short digest instead of disappearing,
+    // so a long conversation keeps its thread without another model call
+    const dropped = conversationHistory.slice(0, conversationHistory.length - relevantHistory.length);
+    const digest = this.digestEarlierTurns(dropped, Math.max(0, availableTokens - usedTokens));
+    if (digest) {
+      messages.push({ role: "user", content: digest });
+      messages.push({ role: "assistant", content: "Understood, I have the earlier part of our conversation in mind." });
+    }
+
     // Add relevant history to messages
     for (const message of relevantHistory) {
       // Tell the model what became of its earlier proposals (applied, discarded, ...)
@@ -523,6 +535,34 @@ export class AIService {
     });
 
     return messages;
+  }
+
+  /**
+   * A compact digest of older turns: the start of each request and reply,
+   * newest kept first when the budget runs out. Empty when nothing was dropped.
+   */
+  private static digestEarlierTurns(dropped: ChatMessage[], budgetTokens: number): string {
+    const cap = Math.min(DIGEST_MAX_TOKENS, budgetTokens);
+    if (!dropped.length || cap < 100) return "";
+    const shorten = (text: string, max: number) => {
+      const flat = text.replace(/\s+/g, " ").trim();
+      return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat;
+    };
+    const lines: string[] = [];
+    let used = 0;
+    for (let i = dropped.length - 1; i >= 0; i--) {
+      const message = dropped[i];
+      // The short label (e.g. "Skill: Reflect") reads better here than the full request
+      const text = message.content.trim();
+      if (!text) continue;
+      const line = `- ${message.role === "user" ? "User" : "Assistant"}: ${shorten(text, message.role === "user" ? 200 : 300)}`;
+      const tokens = this.estimateTokens(line);
+      if (used + tokens > cap) break;
+      lines.unshift(line);
+      used += tokens;
+    }
+    if (!lines.length) return "";
+    return `Earlier in this conversation (older turns, shortened):\n${lines.join("\n")}`;
   }
 
   /**

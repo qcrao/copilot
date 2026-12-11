@@ -4,11 +4,13 @@ import {
   BlockAction,
   buildBlockRequest,
   getBlockText,
+  multiBlockTarget,
   requestCopilotRun,
   requestSkillPicker,
 } from "./services/blockActions";
 import { AIService, graphToolsEnabledFor } from "./services/aiService";
 import { multiProviderSettings } from "./settings";
+import { convertSkillPagesToCodeBlock } from "./services/skills";
 
 export const loadRoamExtensionCommands = async (
   extensionAPI: any,
@@ -41,6 +43,23 @@ export const loadRoamExtensionCommands = async (
   extensionAPI.ui.commandPalette.addCommand({
     label: "Roam Copilot: Switch between sidebar and floating window",
     callback: toggleFloating,
+  });
+
+  extensionAPI.ui.commandPalette.addCommand({
+    label: "Roam Copilot: Convert skill pages to one code block",
+    callback: async () => {
+      try {
+        const titles = await convertSkillPagesToCodeBlock();
+        window.alert(
+          titles.length
+            ? `Converted ${titles.length} skill page(s):\n${titles.join("\n")}`
+            : "All skill pages already use one code block."
+        );
+      } catch (error) {
+        console.error("Could not convert skill pages:", error);
+        window.alert("Could not convert skill pages. See the console for details.");
+      }
+    },
   });
 };
 const blockMenuLabel = (label: string) => `Copilot: ${label}`;
@@ -101,6 +120,25 @@ export const loadBlockActionCommands = (
   } catch (error) {
     console.warn("Could not add block context menu item:", error);
   }
+  // Several blocks selected (shift-click or drag): Roam's multi-select menu
+  const multiMenu = (window as any).roamAlphaAPI?.ui?.msContextMenu;
+  try {
+    multiMenu?.addCommand({
+      label: blockMenuLabel(RUN_SKILL_LABEL),
+      callback: (props: any) => {
+        const fromProps: string[] = Array.isArray(props?.blocks)
+          ? props.blocks.map((b: any) => b?.["block-uid"]).filter(Boolean)
+          : [];
+        const uids = fromProps.length
+          ? fromProps
+          : (window as any).roamAlphaAPI?.ui?.individualMultiselect?.getSelectedUids?.() || [];
+        openCopilot();
+        requestSkillPicker(multiBlockTarget(uids));
+      },
+    });
+  } catch (error) {
+    console.warn("Could not add multi-select menu item:", error);
+  }
   extensionAPI.ui.commandPalette.addCommand({
     label: `${blockMenuLabel(RUN_SKILL_LABEL)} (focused block)`,
     callback: () => pickSkill((window as any).roamAlphaAPI?.ui?.getFocusedBlock?.()?.["block-uid"]),
@@ -109,6 +147,7 @@ export const loadBlockActionCommands = (
   return () => {
     try {
       contextMenu?.removeCommand({ label: blockMenuLabel(RUN_SKILL_LABEL) });
+      multiMenu?.removeCommand({ label: blockMenuLabel(RUN_SKILL_LABEL) });
     } catch {
       // Menu item already gone
     }

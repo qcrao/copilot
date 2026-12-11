@@ -5,7 +5,7 @@
 // user edits or deletes facts directly on the page.
 import { jsonSchema, tool, ToolSet } from "ai";
 import { multiProviderSettings } from "../settings";
-import { COPILOT_NAMESPACE, outlineText, readPageTree } from "./copilotPages";
+import { COPILOT_NAMESPACE, getPageUid, outlineText, readPageTree } from "./copilotPages";
 import { proposeAddBlocks, WriteToolOutput } from "./writeTools";
 
 export const MEMORY_PAGE = `${COPILOT_NAMESPACE}Memory`;
@@ -23,6 +23,34 @@ export function readMemory(): { text: string; count: number } {
   return { text, count: nodes.length };
 }
 
+/** The remembered facts (top-level blocks), for the home screen list. */
+export function listMemoryFacts(): Array<{ uid: string; text: string }> {
+  return readPageTree(MEMORY_PAGE)
+    .filter((node) => node.text.trim())
+    .map((node) => ({ uid: node.uid, text: node.text.trim() }));
+}
+
+/** Add a fact the user typed on the home screen (their own action, no card). */
+export async function addMemoryFact(fact: string): Promise<void> {
+  const text = fact.replace(/\s+/g, " ").trim();
+  if (!text) return;
+  const api = window.roamAlphaAPI;
+  let pageUid = getPageUid(MEMORY_PAGE);
+  if (!pageUid) {
+    pageUid = api.util.generateUID();
+    await api.createPage({ page: { title: MEMORY_PAGE, uid: pageUid } });
+  }
+  await api.createBlock({
+    location: { "parent-uid": pageUid, order: "last" as any },
+    block: { string: text, uid: api.util.generateUID() },
+  });
+}
+
+/** Forget a fact: deletes its block (and anything nested under it). */
+export async function deleteMemoryFact(uid: string): Promise<void> {
+  await window.roamAlphaAPI.deleteBlock({ block: { uid } });
+}
+
 export function getMemoryGuidance(canPropose: boolean): string {
   if (!memoryEnabled()) return "";
   const { text } = readMemory();
@@ -34,7 +62,7 @@ export function getMemoryGuidance(canPropose: boolean): string {
     ? `\n\n**REMEMBERING:**\n` +
       `- When the user tells you something lasting about themselves (preferences, role, ongoing projects, how they like answers) ` +
       `or asks you to remember something, call propose_memory with one short fact.\n` +
-      `- Don't store one-off details, secrets, or anything already in the list above.\n` +
+      `- Don't store one-off details, secrets, or anything already in the list above or proposed earlier in this chat, even if you would word it differently.\n` +
       `- It only creates a card; the user decides whether to save it.`
     : "";
   return known + howToRemember;

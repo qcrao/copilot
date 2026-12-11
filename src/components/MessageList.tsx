@@ -9,6 +9,7 @@ import { UserService } from '../services/userService';
 import { getModelDisplayInfo, getProviderDisplayName } from '../utils/iconUtils';
 import { useSimpleScroll } from '../hooks/useSimpleScroll';
 import { ScrollToBottomButton } from './ScrollToBottomButton';
+import { estimateCost, formatCost, formatTokens } from '../utils/pricing';
 
 // Helper function to format timestamp with Yesterday support
 const formatTimestamp = (timestamp: Date): string => {
@@ -304,6 +305,11 @@ const MessageItem: React.FC<MessageItemProps> = React.memo(({ message, index, on
           </div>
         </div>
 
+        {/* Tokens and estimated cost of this reply */}
+        {!isUser && !isStreaming && message.usage && (
+          <UsageLabel usage={message.usage} model={message.model} />
+        )}
+
         {/* Copy, shown on hover */}
         {!isStreaming && message.content.trim() && (
           <Button
@@ -595,5 +601,25 @@ export const MessageList: React.FC<MessageListProps> = ({
         onClick={handleScrollToBottom}
       />
     </div>
+  );
+};
+
+/** "12k in · 900 out · $0.03": tokens billed for one reply and its estimated cost. */
+const UsageLabel: React.FC<{ usage: NonNullable<ChatMessage["usage"]>; model?: string }> = ({
+  usage,
+  model,
+}) => {
+  const input = usage.totalInputTokens ?? usage.promptTokens;
+  const output = usage.completionTokens;
+  if (!input && !output) return null;
+  const cost = estimateCost(model, input, output);
+  const title =
+    `Input ${input?.toLocaleString() ?? "?"} tokens (all tool steps), output ${output?.toLocaleString() ?? "?"} tokens` +
+    (cost !== undefined ? `. Estimated cost at list price: $${cost.toFixed(4)}` : ". No price on file for this model");
+  return (
+    <span className="rr-copilot-usage" title={title}>
+      {formatTokens(input || 0)} in · {formatTokens(output || 0)} out
+      {cost !== undefined && ` · ${formatCost(cost)}`}
+    </span>
   );
 };

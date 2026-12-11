@@ -93,6 +93,8 @@ export interface ChatMessage {
     promptTokens: number;
     completionTokens: number;
     totalTokens: number;
+    /** Billed input over every step of a tool loop; used for the cost estimate. */
+    totalInputTokens?: number;
   };
 }
 

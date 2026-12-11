@@ -24,6 +24,7 @@ export const BUILTIN_SKILLS: BuiltinSkill[] = [
       "List the decisions that were made and the open questions, each in one line, citing the source block.",
       "Then list every action item as a TODO block: {{[[TODO]]}} what, who (as a [[page]] link if a name is given), and when if one was mentioned.",
       "Propose the action items as blocks under a block called \"Action items\" on {page}.",
+      "If the page already has an action item as a TODO, don't propose it again; propose only what is missing, and if nothing is, say so instead of proposing.",
       "Skip any section that has nothing in it. Don't invent owners or dates.",
     ].join("\n"),
   },
@@ -83,6 +84,29 @@ export const BUILTIN_SKILLS: BuiltinSkill[] = [
       "List the open questions on {page}: the ones I wrote down and the ones the notes imply.",
       "For each, search my graph and say what I already know about it (cite the blocks) or that I have nothing yet.",
       "Put the questions with no answer yet first, and suggest a next step for each one.",
+    ].join("\n"),
+  },
+  {
+    id: "weekly-review",
+    name: "Weekly review",
+    description: "What happened this week, from your daily notes",
+    icon: "calendar",
+    instruction: [
+      "Read my daily notes from the last 7 days.",
+      "Write a short weekly review: wins, what slipped, open TODOs still worth doing, and one pattern you noticed. Cite the blocks.",
+      "End with 3 suggestions for next week.",
+      "Propose the review as blocks on {today} under a block called \"Weekly review\".",
+    ].join("\n"),
+  },
+  {
+    id: "remember",
+    name: "Remember",
+    description: "Save what's worth remembering from this chat",
+    icon: "bookmark",
+    instruction: [
+      "Look back over our conversation so far.",
+      "Pick at most 3 lasting facts about me worth remembering next time: preferences, my role, ongoing projects, how I like answers. Skip one-off details, anything already in your memory notes and anything you already proposed in this chat, even if worded differently.",
+      "Propose each one with propose_memory, then say in one line what you suggested. If nothing is worth keeping, say so.",
     ].join("\n"),
   },
 ];
