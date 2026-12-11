@@ -1,7 +1,7 @@
 # Roam Copilot
 
-[![Watch the 2-minute intro](https://github.com/qcrao/copilot/blob/main/assets/intro-cover.png?raw=true)](https://github.com/qcrao/copilot/raw/main/assets/roam-copilot-intro.mp4)
-▶️ [Watch the 2-minute intro](https://github.com/qcrao/copilot/raw/main/assets/roam-copilot-intro.mp4): ask your graph, look back over a month, right-click a block, skills, memory and more
+[![Watch the 2-minute intro](https://github.com/qcrao/copilot/blob/main/assets/intro-cover.png?raw=true)](https://cdn.jsdelivr.net/gh/qcrao/copilot@9fbc890/assets/roam-copilot-intro.mp4)
+▶️ [Watch the 2-minute intro](https://cdn.jsdelivr.net/gh/qcrao/copilot@9fbc890/assets/roam-copilot-intro.mp4): ask your graph, look back over a month, right-click a block, skills, memory and more
 
 🚀 **Transform your Roam Research experience with AI-powered insights**
 
